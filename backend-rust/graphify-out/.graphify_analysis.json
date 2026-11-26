@@ -1,0 +1,382 @@
+{
+  "communities": {
+    "0": [
+      "crates_domain_src_error",
+      "crates_domain_src_error_domainerror",
+      "crates_domain_src_error_domainerror_conflict",
+      "crates_domain_src_error_domainerror_internal",
+      "crates_domain_src_error_domainerror_notfound",
+      "crates_domain_src_error_domainerror_unavailable",
+      "crates_domain_src_error_domainerror_validation",
+      "crates_domain_src_error_internal_error_hides_source_message",
+      "crates_domain_src_error_not_found_message_is_readable",
+      "crates_domain_src_health",
+      "crates_domain_src_health_alwaysdown",
+      "crates_domain_src_health_alwaysdown_probe",
+      "crates_domain_src_health_alwaysready",
+      "crates_domain_src_health_alwaysready_probe",
+      "crates_domain_src_health_readiness_p",
+      "crates_domain_src_health_readiness_p_check",
+      "crates_domain_src_health_readiness_p_new",
+      "crates_domain_src_health_readinessprobe",
+      "crates_domain_src_health_readinessprobe_probe",
+      "crates_domain_src_health_ready_when_probe_succeeds",
+      "crates_domain_src_health_unavailable_when_probe_fails",
+      "error",
+      "future",
+      "output",
+      "p"
+    ],
+    "1": [
+      "crates_api_src_error",
+      "crates_api_src_error_apierror",
+      "crates_api_src_error_apierror_from",
+      "crates_api_src_error_apierror_into_response",
+      "crates_api_src_error_apierror_new",
+      "crates_api_src_error_body_json",
+      "crates_api_src_error_internal_errors_do_not_leak_details",
+      "crates_api_src_error_rs_response",
+      "crates_api_src_error_rs_value",
+      "crates_api_src_error_unavailable_maps_to_503",
+      "crates_api_src_error_validation_maps_to_422",
+      "crates_api_src_handlers",
+      "crates_api_src_handlers_health",
+      "crates_api_src_handlers_healthresponse",
+      "crates_api_src_handlers_not_found",
+      "crates_api_src_handlers_ready",
+      "intoresponse",
+      "json",
+      "serialize",
+      "state",
+      "statuscode",
+      "to_bytes",
+      "toschema"
+    ],
+    "2": [
+      "alloworigin",
+      "compressionlayer",
+      "corslayer",
+      "crates_api_src_error_errorbody",
+      "crates_api_src_error_errordetail",
+      "crates_api_src_openapi",
+      "crates_api_src_openapi_apidoc",
+      "crates_api_src_router",
+      "crates_api_src_router_build_router",
+      "crates_api_src_router_cors_layer",
+      "get",
+      "header",
+      "headervalue",
+      "makerequestuuid",
+      "method",
+      "propagaterequestidlayer",
+      "router",
+      "setrequestidlayer",
+      "swaggerui",
+      "timeoutlayer",
+      "tracelayer"
+    ],
+    "3": [
+      "agents_openbot_auth_implementation",
+      "agents_openbot_auth_implementation_0_agent_directive",
+      "agents_openbot_auth_implementation_10_android_integration_contract_parity_behavior_adaptation_ui",
+      "agents_openbot_auth_implementation_11_implementation_order_and_acceptance_criteria_adaptation",
+      "agents_openbot_auth_implementation_12_upstream_reference_map",
+      "agents_openbot_auth_implementation_1_architecture_and_flow_parity",
+      "agents_openbot_auth_implementation_2_constants_and_validation_parity",
+      "agents_openbot_auth_implementation_3_1_start_resend",
+      "agents_openbot_auth_implementation_3_2_verify_mobile_specific",
+      "agents_openbot_auth_implementation_3_3_restore_and_authenticate",
+      "agents_openbot_auth_implementation_3_4_sign_out",
+      "agents_openbot_auth_implementation_3_5_device_management_recommended_scope_extension_upstream_supports_this",
+      "agents_openbot_auth_implementation_3_public_api_contract_parity",
+      "agents_openbot_auth_implementation_4_persistence_parity_data_model_adaptation_migrations",
+      "agents_openbot_auth_implementation_5_start_implementation_parity",
+      "agents_openbot_auth_implementation_6_delivery_strategy_parity_adaptation",
+      "agents_openbot_auth_implementation_7_verify_and_issue_a_session_parity_hardening",
+      "agents_openbot_auth_implementation_8_session_policy_parity_with_explicit_security_decision",
+      "agents_openbot_auth_implementation_9_error_contract_parity",
+      "agents_openbot_auth_implementation_openbot_style_android_authentication_implementation_specification"
+    ],
+    "4": [
+      "config_as_configbuilder",
+      "configerror",
+      "crates_api_src_config",
+      "crates_api_src_config_config",
+      "crates_api_src_config_config_db_options",
+      "crates_api_src_config_config_load",
+      "crates_api_src_config_config_request_timeout",
+      "crates_api_src_config_config_validate",
+      "crates_api_src_config_default_db_acquire_timeout_secs",
+      "crates_api_src_config_default_db_idle_timeout_secs",
+      "crates_api_src_config_default_db_max_connections",
+      "crates_api_src_config_default_db_max_lifetime_secs",
+      "crates_api_src_config_default_host",
+      "crates_api_src_config_default_port",
+      "crates_api_src_config_default_request_timeout_secs",
+      "crates_infra_src_db_db_connect",
+      "crates_infra_src_db_dboptions",
+      "deserialize",
+      "environment"
+    ],
+    "5": [
+      "asyncrunner",
+      "body",
+      "bodyext",
+      "containerasync",
+      "crates_api_tests_integration",
+      "crates_api_tests_integration_body_json",
+      "crates_api_tests_integration_health_and_ready_against_real_postgres",
+      "crates_api_tests_integration_ready_returns_503_when_database_is_down",
+      "crates_api_tests_integration_rs_response",
+      "crates_api_tests_integration_rs_value",
+      "crates_api_tests_integration_start_postgres",
+      "crates_api_tests_integration_test_config",
+      "crates_api_tests_integration_test_db_options",
+      "imageext",
+      "postgres",
+      "request",
+      "serviceext"
+    ],
+    "6": [
+      "crates_api_src_state",
+      "crates_api_src_state_appstate",
+      "crates_api_src_state_appstate_new",
+      "crates_domain_src_health_readiness",
+      "crates_infra_src_db",
+      "crates_infra_src_db_db",
+      "crates_infra_src_db_db_migrate",
+      "crates_infra_src_db_db_pool",
+      "crates_infra_src_db_pgreadinessprobe",
+      "crates_infra_src_db_pgreadinessprobe_new",
+      "crates_infra_src_db_pgreadinessprobe_probe",
+      "duration",
+      "fromstr",
+      "migrateerror",
+      "pgconnectoptions",
+      "pgpool",
+      "pgpooloptions"
+    ],
+    "7": [
+      "readme",
+      "readme_code_graph",
+      "readme_commands",
+      "readme_configuration",
+      "readme_deliberately_out_of_scope",
+      "readme_docker",
+      "readme_error_responses",
+      "readme_layout",
+      "readme_quick_start",
+      "readme_rust_meet",
+      "readme_sqlx_offline_cache",
+      "readme_stack"
+    ],
+    "8": [
+      "appstate",
+      "build_router",
+      "context",
+      "crates_api_src_main",
+      "crates_api_src_main_init_tracing",
+      "crates_api_src_main_main",
+      "crates_api_src_main_shutdown_signal",
+      "envfilter",
+      "subscriberext",
+      "subscriberinitext",
+      "tcplistener"
+    ],
+    "9": [
+      "agents",
+      "agents_agents_md",
+      "agents_code_graph_graphify",
+      "agents_conventions_to_respect",
+      "agents_definition_of_done",
+      "agents_fast_map",
+      "agents_request_flow",
+      "agents_specs_in_this_repo",
+      "agents_what_this_is"
+    ],
+    "10": [
+      "pkg_api",
+      "pkg_domain",
+      "pkg_infra"
+    ],
+    "11": [
+      "crates_api_src_lib"
+    ],
+    "12": [
+      "crates_domain_src_entities"
+    ],
+    "13": [
+      "crates_domain_src_lib"
+    ],
+    "14": [
+      "crates_infra_src_lib"
+    ],
+    "15": [
+      "crates_infra_src_repositories_mod"
+    ]
+  },
+  "cohesion": {
+    "0": 0.11333333333333333,
+    "1": 0.17786561264822134,
+    "2": 0.11904761904761904,
+    "3": 0.1,
+    "4": 0.1695906432748538,
+    "5": 0.18382352941176472,
+    "6": 0.18382352941176472,
+    "7": 0.16666666666666666,
+    "8": 0.21818181818181817,
+    "9": 0.2222222222222222,
+    "10": 1.0,
+    "11": 1.0,
+    "12": 1.0,
+    "13": 1.0,
+    "14": 1.0,
+    "15": 1.0
+  },
+  "gods": [
+    {
+      "id": "crates_domain_src_error_domainerror",
+      "label": "DomainError",
+      "degree": 18
+    },
+    {
+      "id": "agents_openbot_auth_implementation_openbot_style_android_authentication_implementation_specification",
+      "label": "OpenBot-style Android authentication — implementation specification",
+      "degree": 14
+    },
+    {
+      "id": "readme_rust_meet",
+      "label": "Rust Meet",
+      "degree": 11
+    },
+    {
+      "id": "crates_infra_src_db_pgreadinessprobe",
+      "label": "PgReadinessProbe",
+      "degree": 10
+    },
+    {
+      "id": "crates_api_src_error_apierror",
+      "label": "ApiError",
+      "degree": 9
+    },
+    {
+      "id": "crates_api_src_config_config",
+      "label": "Config",
+      "degree": 9
+    },
+    {
+      "id": "crates_api_src_state_appstate",
+      "label": "AppState",
+      "degree": 8
+    },
+    {
+      "id": "crates_api_src_router_build_router",
+      "label": "build_router()",
+      "degree": 8
+    },
+    {
+      "id": "crates_domain_src_health_readiness",
+      "label": "Readiness",
+      "degree": 7
+    },
+    {
+      "id": "crates_infra_src_db_db",
+      "label": "Db",
+      "degree": 7
+    }
+  ],
+  "surprises": [
+    {
+      "source": "main()",
+      "target": "build_router()",
+      "source_files": [
+        "crates/api/src/main.rs",
+        "crates/api/src/router.rs"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
+    },
+    {
+      "source": "health_and_ready_against_real_postgres()",
+      "target": "build_router()",
+      "source_files": [
+        "crates/api/tests/integration.rs",
+        "crates/api/src/router.rs"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
+    },
+    {
+      "source": "ready_returns_503_when_database_is_down()",
+      "target": "build_router()",
+      "source_files": [
+        "crates/api/tests/integration.rs",
+        "crates/api/src/router.rs"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
+    },
+    {
+      "source": "ApiError",
+      "target": "DomainError",
+      "source_files": [
+        "crates/api/src/error.rs",
+        "crates/domain/src/error.rs"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "implements",
+      "why": "bridges separate communities"
+    },
+    {
+      "source": "PgReadinessProbe",
+      "target": "ReadinessProbe",
+      "source_files": [
+        "crates/infra/src/db.rs",
+        "crates/domain/src/health.rs"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "implements",
+      "why": "bridges separate communities"
+    }
+  ],
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `DomainError` connect `DomainError` to `api/src/error.rs`, `main.rs`?",
+      "why": "High betweenness centrality (0.163) - this node is a cross-community bridge."
+    },
+    {
+      "type": "isolated_nodes",
+      "question": "What connects `Conflict`, `Unavailable`, `Validation` to the rest of the system?",
+      "why": "3 weakly-connected nodes found - possible documentation gaps or missing edges."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `DomainError` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.11333333333333333 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `Config` connect `integration.rs` to `router.rs`, `db.rs`?",
+      "why": "High betweenness centrality (0.070) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `router.rs` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.11904761904761904 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `PgReadinessProbe` connect `main.rs` to `api/src/lib.rs`, `DomainError`, `db.rs`?",
+      "why": "High betweenness centrality (0.042) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `config.rs` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.1 - nodes in this community are weakly interconnected."
+    }
+  ]
+}

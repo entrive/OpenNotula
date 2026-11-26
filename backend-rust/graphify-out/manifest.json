@@ -1,0 +1,158 @@
+{
+  ".sqlx/query-4eb5032c0ee3f993de073dac430a13715ff4ba5048f493ae33e1c8e0b04d049b.json": {
+    "mtime": 1795685952.2355747,
+    "seen": 1795691926.1226296,
+    "ast_hash": "3307f4bcc492a7decb3b82a2799f830f",
+    "semantic_hash": "3307f4bcc492a7decb3b82a2799f830f"
+  },
+  "Cargo.toml": {
+    "mtime": 1795685170.0533402,
+    "seen": 1795691926.1226418,
+    "ast_hash": "efd8acd44bd5365659203f099e76d344",
+    "semantic_hash": "efd8acd44bd5365659203f099e76d344"
+  },
+  "crates/api/Cargo.toml": {
+    "mtime": 1795686633.0593247,
+    "seen": 1795691926.1226485,
+    "ast_hash": "fc6efa97e8d7daa900e31521fe824ae7",
+    "semantic_hash": "fc6efa97e8d7daa900e31521fe824ae7"
+  },
+  "crates/api/src/config.rs": {
+    "mtime": 1795685782.3017857,
+    "seen": 1795691926.1226532,
+    "ast_hash": "d0680f57cf4d7c246a51f4228d90106c",
+    "semantic_hash": "d0680f57cf4d7c246a51f4228d90106c"
+  },
+  "crates/api/src/error.rs": {
+    "mtime": 1795685782.3047857,
+    "seen": 1795691926.1226578,
+    "ast_hash": "d9ced70e427bd03635d8232c16421cb1",
+    "semantic_hash": "d9ced70e427bd03635d8232c16421cb1"
+  },
+  "crates/api/src/handlers.rs": {
+    "mtime": 1795686214.9290426,
+    "seen": 1795691926.1226618,
+    "ast_hash": "4c8826d3da15f0ff7910b5fa7e3dfcc5",
+    "semantic_hash": "4c8826d3da15f0ff7910b5fa7e3dfcc5"
+  },
+  "crates/api/src/lib.rs": {
+    "mtime": 1795686393.67722,
+    "seen": 1795691926.1226664,
+    "ast_hash": "f47936ae2fa53341ca9b5816d8a01894",
+    "semantic_hash": "f47936ae2fa53341ca9b5816d8a01894"
+  },
+  "crates/api/src/main.rs": {
+    "mtime": 1795686393.677251,
+    "seen": 1795691926.12267,
+    "ast_hash": "ea3955e468cd4573d5959cf8c0250026",
+    "semantic_hash": "ea3955e468cd4573d5959cf8c0250026"
+  },
+  "crates/api/src/openapi.rs": {
+    "mtime": 1795685940.0494463,
+    "seen": 1795691926.1226735,
+    "ast_hash": "8472c4fbe3a5eecb4acb918fa934d867",
+    "semantic_hash": "8472c4fbe3a5eecb4acb918fa934d867"
+  },
+  "crates/api/src/router.rs": {
+    "mtime": 1795686214.893042,
+    "seen": 1795691926.1226768,
+    "ast_hash": "152d8642a9c26fba82d5adc5dddbe3c1",
+    "semantic_hash": "152d8642a9c26fba82d5adc5dddbe3c1"
+  },
+  "crates/api/src/state.rs": {
+    "mtime": 1795685314.2028577,
+    "seen": 1795691926.12268,
+    "ast_hash": "36d36e820c34571035a3866a76514c47",
+    "semantic_hash": "36d36e820c34571035a3866a76514c47"
+  },
+  "crates/api/tests/integration.rs": {
+    "mtime": 1795686393.6772976,
+    "seen": 1795691926.1226842,
+    "ast_hash": "a240b9c4a5fee0ea4db7c778d28fd7ec",
+    "semantic_hash": "a240b9c4a5fee0ea4db7c778d28fd7ec"
+  },
+  "crates/domain/Cargo.toml": {
+    "mtime": 1795685130.6419253,
+    "seen": 1795691926.1226876,
+    "ast_hash": "297ec3d4bde98baaf67fcd21a9d38aa5",
+    "semantic_hash": "297ec3d4bde98baaf67fcd21a9d38aa5"
+  },
+  "crates/domain/src/entities.rs": {
+    "mtime": 1795686455.1456518,
+    "seen": 1795691926.1226912,
+    "ast_hash": "63f7ca226acf0c3b9bed70e9512f75df",
+    "semantic_hash": "63f7ca226acf0c3b9bed70e9512f75df"
+  },
+  "crates/domain/src/error.rs": {
+    "mtime": 1795685248.0791616,
+    "seen": 1795691926.1226945,
+    "ast_hash": "7065f4a023d31a454117b787ea838b80",
+    "semantic_hash": "7065f4a023d31a454117b787ea838b80"
+  },
+  "crates/domain/src/health.rs": {
+    "mtime": 1795685248.0781617,
+    "seen": 1795691926.122697,
+    "ast_hash": "6120026671d64211912ba4fd9e975cc8",
+    "semantic_hash": "6120026671d64211912ba4fd9e975cc8"
+  },
+  "crates/domain/src/lib.rs": {
+    "mtime": 1795686455.1456518,
+    "seen": 1795691926.1227002,
+    "ast_hash": "99633996cc987125ea810d91b5c25555",
+    "semantic_hash": "99633996cc987125ea810d91b5c25555"
+  },
+  "crates/infra/Cargo.toml": {
+    "mtime": 1795686633.060325,
+    "seen": 1795691926.1227036,
+    "ast_hash": "5bf618f95a992e8983c677f85e221609",
+    "semantic_hash": "5bf618f95a992e8983c677f85e221609"
+  },
+  "crates/infra/src/db.rs": {
+    "mtime": 1795685911.605147,
+    "seen": 1795691926.1227067,
+    "ast_hash": "f4c1d171a057d85fc01982a6bf2f7010",
+    "semantic_hash": "f4c1d171a057d85fc01982a6bf2f7010"
+  },
+  "crates/infra/src/lib.rs": {
+    "mtime": 1795686393.6773088,
+    "seen": 1795691926.1227098,
+    "ast_hash": "65e67fd21050fcd3087f62e8b2cec531",
+    "semantic_hash": "65e67fd21050fcd3087f62e8b2cec531"
+  },
+  "crates/infra/src/repositories/mod.rs": {
+    "mtime": 1795685248.1681626,
+    "seen": 1795691926.122713,
+    "ast_hash": "fcd4ff7c2905b04eb4c11f87173f6f93",
+    "semantic_hash": "fcd4ff7c2905b04eb4c11f87173f6f93"
+  },
+  ".github/workflows/ci.yml": {
+    "mtime": 1795685452.5813146,
+    "seen": 1795692012.2792847,
+    "ast_hash": "45d5c903c70c8917a90e387679d89345",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1795691989.6867244,
+    "seen": 1795692012.2792926,
+    "ast_hash": "18e1bb1557bbff5b6fb753daeca2e46e",
+    "semantic_hash": ""
+  },
+  "AGENTS/OPENBOT-AUTH-IMPLEMENTATION.md": {
+    "mtime": 1795690700.0931623,
+    "seen": 1795692012.2792969,
+    "ast_hash": "cb936ada816334004737431a2bf6f72e",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1795691999.6598349,
+    "seen": 1795692012.2793007,
+    "ast_hash": "2996a4020d46e46de6b2f45f1a902185",
+    "semantic_hash": ""
+  },
+  "docker-compose.yml": {
+    "mtime": 1795685338.8401172,
+    "seen": 1795692012.2793045,
+    "ast_hash": "34110b59044fcfac0eba82c609f0a2db",
+    "semantic_hash": ""
+  }
+}

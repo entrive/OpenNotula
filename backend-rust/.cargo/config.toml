@@ -1,0 +1,4 @@
+[env]
+# Queries are checked against the committed `.sqlx` cache so a clean checkout
+# builds without a database. Regenerate with `make sqlx-prepare`.
+SQLX_OFFLINE = "true"
