@@ -26,31 +26,36 @@ const textStyle = tv({
 export function AppText({
 	children,
 	variant = "body",
+	className,
 }: {
 	children: ReactNode;
 	variant?: keyof typeof textStyle.variants.variant;
+	className?: string;
 }) {
-	const className = textStyle({ variant });
+	const classes = textStyle({ variant, className });
 	if (variant === "display" || variant === "section") {
 		return (
 			<Typography.Heading
 				type={variant === "display" ? "h1" : "h2"}
 				aria-level={variant === "display" ? 1 : 2}
-				className={className}
+				className={classes}
 			>
 				{children}
 			</Typography.Heading>
 		);
 	}
-	return <Typography className={className}>{children}</Typography>;
+	return <Typography className={classes}>{children}</Typography>;
 }
 
 export function AppButton({
 	children,
+	className,
+	leading,
 	...props
-}: ComponentProps<typeof Button> & { children: string }) {
+}: ComponentProps<typeof Button> & { children: string; leading?: ReactNode }) {
 	return (
-		<Button {...props} className="min-h-12 rounded-action">
+		<Button {...props} className={`min-h-12 rounded-action ${className ?? ""}`}>
+			{leading}
 			<Button.Label className="font-inter-semibold">{children}</Button.Label>
 		</Button>
 	);
@@ -113,7 +118,7 @@ export function Screen({
 			<header className="app-bar">
 				<div className="app-bar-inner">
 					{subpage ? (
-						<AppLink href="/" className="back-link" dismissTo>
+						<AppLink href="/playground" className="back-link" dismissTo>
 							<ArrowLeft size={19} aria-hidden />
 							<span>Meeting Agent</span>
 						</AppLink>

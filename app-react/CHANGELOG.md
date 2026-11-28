@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0] - 2026-11-28
+
+### Changed
+
+- Use the supplied phone and desktop welcome design at `/`. The previous homepage is available at `/playground` and archived under `markdowned/`.
+- The welcome and playground mascot eyes follow the cursor or touch and blink every 10–15 seconds. Reduced motion keeps the eyes still.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

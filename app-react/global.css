@@ -37,6 +37,7 @@
 	:root {
 		@variant light {
 			--app-canvas: #ffffff;
+			--app-welcome-canvas: #f7f7f5;
 			--app-sheet: #ffffff;
 			--app-control: #e8e8ec;
 			--app-field: #efeef6;
@@ -51,6 +52,7 @@
 
 		@variant dark {
 			--app-canvas: #121316;
+			--app-welcome-canvas: var(--app-canvas);
 			--app-sheet: #1b1d22;
 			--app-control: #2b2e35;
 			--app-field: #262a36;
@@ -68,6 +70,9 @@
 		--app-on-action: #ffffff;
 		--app-hero-pale: #d2e1f2;
 		--app-hero-blue: #227dfd;
+		--app-welcome-glow: #d9e5f6;
+		--app-welcome-mid: #aac8ed;
+		--app-welcome-edge: #75acf6;
 		--background: var(--app-canvas);
 		--foreground: var(--app-ink);
 		--surface: var(--app-sheet);
@@ -197,6 +202,8 @@ body {
 	display: flex;
 	flex-direction: row;
 	gap: 0.625rem;
+	translate: var(--agent-gaze-x, 0px) var(--agent-gaze-y, 0px);
+	transition: translate 140ms ease-out;
 }
 
 .agent-eyes span {
@@ -425,7 +432,266 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.agent-art .agent-eyes {
+		translate: none;
+		transition: none;
+	}
+
 	.settings label * {
 		transition-duration: 0s;
+	}
+}
+
+.welcome {
+	display: grid;
+	align-content: start;
+	block-size: 100%;
+	overflow: auto;
+	background: var(--app-canvas);
+	color: var(--app-ink);
+}
+
+.welcome .welcome-art {
+	position: relative;
+	container-type: inline-size;
+	block-size: clamp(14rem, 55.6dvh, 36rem);
+	min-block-size: 0;
+	margin: 0;
+	border-radius: 0 0 2rem 2rem;
+	background:
+		radial-gradient(
+			ellipse 124% 87% at 12.3% .6%,
+			var(--app-welcome-glow),
+			var(--app-hero-pale) 19.6%,
+			var(--app-welcome-mid) 53.1%,
+			var(--app-welcome-edge) 70.3%,
+			transparent 100%
+		),
+		var(--app-hero-blue);
+}
+
+.welcome .welcome-art::after {
+	position: absolute;
+	inset-block-end: 3%;
+	inset-inline-start: 50%;
+	inline-size: clamp(1.1rem, 7.2cqw, 1.65rem);
+	block-size: 0.125rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--app-ink) 13%, transparent);
+	transform: translateX(-50%);
+	content: "";
+}
+
+.welcome .agent-eyes {
+	gap: clamp(0.85rem, 6cqw, 1.35rem);
+}
+
+.welcome .agent-eyes span {
+	inline-size: clamp(0.8rem, 4.2cqw, 1.5rem);
+	block-size: clamp(1.75rem, 9.2cqw, 3rem);
+}
+
+.welcome .agent-eyes span:first-child {
+	transform: rotate(-5deg);
+}
+
+.welcome .agent-eyes span:last-child {
+	transform: rotate(5deg);
+}
+
+.welcome-content {
+	min-inline-size: 0;
+	padding-block: clamp(1.75rem, 6.1dvh, 3.5rem)
+		max(1.25rem, env(safe-area-inset-bottom));
+	padding-inline: max(7.5vw, env(safe-area-inset-left))
+		max(7.5vw, env(safe-area-inset-right));
+}
+
+.welcome-copy {
+	display: grid;
+}
+
+.welcome-copy > .welcome-title {
+	font-size: clamp(1.65rem, 7.65vw, 2rem);
+	line-height: 1.12;
+	letter-spacing: -0.023em;
+	white-space: pre-line;
+}
+
+.welcome-copy > .welcome-subtitle {
+	margin-block-start: 0.45rem;
+	color: var(--app-secondary-ink);
+	font-size: 0.9375rem;
+	line-height: 1.45;
+}
+
+.welcome-actions {
+	display: grid;
+	gap: 0.625rem;
+	margin-block-start: clamp(1.45rem, 3.9dvh, 2.25rem);
+}
+
+.welcome-actions .welcome-action {
+	min-block-size: 3.125rem;
+	padding-inline: 1rem;
+}
+
+.welcome-actions .welcome-action > .button__label {
+	font-size: 0.875rem;
+}
+
+.welcome-actions .welcome-action-secondary > .button__label {
+	color: var(--app-ink);
+}
+
+.welcome-google-mark {
+	display: inline-grid;
+	flex: none;
+	inline-size: 0.95rem;
+	block-size: 0.95rem;
+	place-items: center;
+	color: var(--app-on-action);
+}
+
+.welcome .welcome-google-mark svg {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+@media (width < 45rem) {
+	.welcome-google-mark path {
+		fill: currentColor;
+	}
+}
+
+.welcome-account {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.125rem;
+	min-block-size: 2.75rem;
+	max-inline-size: 100%;
+	margin: 0.8rem auto 0;
+	padding-inline: 0.5rem;
+	border: 0;
+	background: transparent;
+	color: var(--app-secondary-ink);
+	font:
+		0.75rem / 1.5 Inter_400Regular,
+		system-ui,
+		sans-serif;
+	cursor: pointer;
+	text-align: center;
+}
+
+.welcome .welcome-account svg {
+	flex-shrink: 0;
+}
+
+.welcome-account-desktop {
+	display: none;
+}
+
+.welcome-account:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
+.welcome :focus-visible {
+	outline: 2px solid var(--app-link-ink);
+	outline-offset: 3px;
+}
+
+@media (min-width: 45rem) {
+	.welcome {
+		grid-template-columns: minmax(0, 47.55fr) minmax(0, 52.45fr);
+		grid-template-rows: minmax(min-content, 1fr);
+		align-content: stretch;
+		background: var(--app-welcome-canvas);
+	}
+
+	.welcome .welcome-art {
+		block-size: 100%;
+		border-radius: 0 1.125rem 1.125rem 0;
+		background:
+			radial-gradient(
+				ellipse 129% 98% at 1.1% -12%,
+				var(--app-welcome-glow),
+				var(--app-hero-pale) 26.6%,
+				var(--app-welcome-mid) 49%,
+				var(--app-welcome-edge) 68.3%,
+				transparent 100%
+			),
+			var(--app-hero-blue);
+	}
+
+	.welcome .welcome-art::after {
+		inset-block-end: 0.4rem;
+		inline-size: 1.1rem;
+	}
+
+	.welcome .agent-eyes {
+		gap: clamp(0.9rem, 4cqw, 1.55rem);
+	}
+
+	.welcome .agent-eyes span {
+		block-size: clamp(2.75rem, 13.8cqw, 4.75rem);
+	}
+
+	.welcome-content {
+		align-self: center;
+		justify-self: center;
+		inline-size: min(80%, 29rem);
+		margin-inline-end: 1rem;
+		padding: 1rem 0 2.25rem;
+	}
+
+	.welcome-copy > .welcome-title {
+		font-size: 1.875rem;
+		letter-spacing: -0.017em;
+	}
+
+	.welcome-actions .welcome-action > .button__label {
+		font-size: 0.8125rem;
+	}
+
+	.welcome-actions {
+		gap: 0.45rem;
+		margin-block-start: clamp(2rem, 8.6dvh, 3.25rem);
+	}
+
+	.welcome-actions .welcome-action {
+		min-block-size: 3.2rem;
+		padding-inline: 3rem;
+	}
+
+	.welcome-google-mark {
+		position: absolute;
+		inset-inline-start: 0.8rem;
+		inset-block-start: 50%;
+		inline-size: 2rem;
+		block-size: 2rem;
+		padding: 0.27rem;
+		border-radius: 50%;
+		background: var(--app-on-action);
+		transform: translateY(-50%);
+	}
+
+	.welcome-account {
+		margin-block-start: 0.4rem;
+	}
+
+	.welcome-account-phone {
+		display: none;
+	}
+
+	.welcome-account-desktop {
+		display: inline;
+	}
+
+	.welcome-account strong,
+	.welcome .welcome-account svg {
+		color: var(--app-link-ink);
 	}
 }

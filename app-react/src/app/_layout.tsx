@@ -52,6 +52,10 @@ export default function RootLayout() {
 					>
 						<Stack screenOptions={{ headerShown: false }}>
 							<Stack.Screen name="index" options={{ title: "Meeting Agent" }} />
+							<Stack.Screen
+								name="playground"
+								options={{ title: "Meeting Agent playground" }}
+							/>
 							<Stack.Screen name="notes" options={{ title: "Sample notes" }} />
 							<Stack.Screen
 								name="attachments"

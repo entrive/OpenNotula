@@ -351,7 +351,8 @@ Motion serves clarity, not decoration. Use shared presets and native/UI-thread a
 | Focus/error transition | 120–180 ms | Border/tone change without shifting layout |
 | In-content reveal | 180–240 ms | Small opacity/translation, no bounce |
 | Native sheet | Platform default | Gesture-responsive, no competing custom animation |
-| Mascot idle | Optional 3–6 s loop | Subtle blink or float only; preserve silhouette |
+| Mascot gaze | Up to 14 px of travel | The eyes follow the pointer or primary touch. They return to center when touch ends or the pointer leaves. |
+| Mascot idle | One blink every 10–15 s | A short blink on the visible welcome screen or playground. |
 
 - Use the same mascot across welcome, onboarding, offline row and future empty states. Do not animate the whole screen continuously. Pause decorative animations when backgrounded or off-screen.
 - Respect reduced motion. Stop decorative looping, remove parallax, minimize transitions. Provide a static gradient and an opaque fallback for any blur. Native haptics are optional for meaningful confirmation, not on every keystroke.
@@ -401,7 +402,15 @@ These are proposed guidelines, not approved designs for screens that were not su
 
 The mobile screenshots define the brand, not the desktop grid. Share semantic tokens, icon assets, localization, validation, API contracts and state logic. Use existing web components or one web-specific system, keyboard navigation, focus rings, hover and browser-appropriate layouts. Do not import Android sheet geometry, touch-only gestures or native navigation into desktop as a visual imitation. Do not require React Native Web if a separate web app already exists. Maintain equivalent user flows and visual identity across platforms.
 
-### 12.1 Expo Web playground
+### 12.1 Expo Web welcome
+
+The supplied desktop and phone welcome board governs the browser entry route at `/`. Exclude the board's gutters. On desktop the artwork takes about 47.5% of the viewport, with rounding on the right edge. Center the sign-in column in the remaining space. On phones the illustration spans the screen above the content and rounds at the bottom. Keep the two-line headline, subtitle, paired pills and account prompt in the order shown.
+
+The pale upper-left highlight and two white eyes are the single brand illustration. Use the shared eye component, a local Google mark, the Inter hierarchy, and the existing action-accessible fill. Preserve the reference's artwork proportions and keep the controls readable at larger text sizes. The supplied board shows light mode. Use the app's existing dark tokens for the dark appearance.
+
+Until authentication is wired, the three pictured controls open an availability dialog. The dialog explains the unavailable method without collecting credentials or implying that a request was sent. The supplied board's artwork dash is decorative.
+
+### 12.2 Expo Web playground
 
 The playground applies the local brand to a small meeting workflow. Use the existing blue eye motif as the home screen's focal point. Place the invitation action immediately below it. Present sample notes and attachments as flat navigation rows, and group the two settings on a single control surface.
 

@@ -1,135 +1,127 @@
-import { Host, Switch } from "@expo/ui";
-import { useQuery } from "@tanstack/react-query";
-import { useFocusEffect, useRouter } from "expo-router";
-import CalendarDays from "lucide-react-native/icons/calendar-days";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import FileText from "lucide-react-native/icons/file-text";
-import Paperclip from "lucide-react-native/icons/paperclip";
-import { type ComponentRef, useCallback, useRef } from "react";
-import { View } from "react-native";
-import { Uniwind, useUniwind } from "uniwind";
-import { create } from "zustand";
+import { useRef, useState } from "react";
 import { AgentArt } from "../components/agent-art";
-import { AppButton, AppLink, AppText, Screen } from "../components/product";
+import { AppButton, AppText } from "../components/product";
+import { Sheet } from "../components/sheet";
 
-const usePreferences = create<{
-	reminders: boolean;
-	setReminders: (reminders: boolean) => void;
-}>((set) => ({
-	reminders: true,
-	setReminders: (reminders) => set({ reminders }),
-}));
-
-const sampleMeeting = {
-	title: "Weekly planning",
-	duration: "25 min",
+const accountActions = {
+	google: {
+		title: "Login with Google",
+		message: "Google sign-in is unavailable in this preview.",
+	},
+	email: {
+		title: "Continue with email",
+		message: "Email sign-in is unavailable in this preview.",
+	},
+	signUp: {
+		title: "Sign up",
+		message: "Account registration is unavailable in this preview.",
+	},
 };
 
-export default function Playground() {
-	const router = useRouter();
-	const inviteButton = useRef<ComponentRef<typeof AppButton>>(null);
-	const returnToInvite = useRef(false);
-
-	useFocusEffect(
-		useCallback(() => {
-			if (!returnToInvite.current) return;
-			const frame = requestAnimationFrame(() => {
-				returnToInvite.current = false;
-				inviteButton.current?.focus();
-			});
-			return () => cancelAnimationFrame(frame);
-		}, []),
+function GoogleMark() {
+	return (
+		<span className="welcome-google-mark" aria-hidden="true">
+			<svg viewBox="0 0 48 48" focusable="false" aria-hidden="true">
+				<path
+					fill="#4285F4"
+					d="M43.61 24.46c0-1.36-.12-2.66-.35-3.92H24v7.42h11a9.4 9.4 0 0 1-4.08 6.17v5.13h6.62c3.87-3.56 6.07-8.8 6.07-14.8Z"
+				/>
+				<path
+					fill="#34A853"
+					d="M24 44c5.52 0 10.15-1.83 13.54-4.74l-6.62-5.13c-1.83 1.22-4.18 1.95-6.92 1.95-5.34 0-9.87-3.61-11.49-8.47H5.68v5.28A20 20 0 0 0 24 44Z"
+				/>
+				<path
+					fill="#FBBC05"
+					d="M12.51 27.61a12 12 0 0 1 0-7.22v-5.28H5.68a20.02 20.02 0 0 0 0 17.78l6.83-5.28Z"
+				/>
+				<path
+					fill="#EA4335"
+					d="M24 11.92c3 0 5.69 1.03 7.81 3.06l5.86-5.85C34.13 5.85 29.52 4 24 4A20 20 0 0 0 5.68 15.11l6.83 5.28c1.62-4.86 6.15-8.47 11.49-8.47Z"
+				/>
+			</svg>
+		</span>
 	);
-	const reminders = usePreferences((state) => state.reminders);
-	const setReminders = usePreferences((state) => state.setReminders);
-	const { theme } = useUniwind();
-	const meeting = useQuery({
-		queryKey: ["sample-meeting"],
-		queryFn: async () => sampleMeeting,
-		initialData: sampleMeeting,
-		staleTime: Infinity,
-	});
+}
+
+export default function Welcome() {
+	const [activeAction, setActiveAction] =
+		useState<keyof typeof accountActions>();
+	const action = activeAction ? accountActions[activeAction] : undefined;
+	const trigger = useRef<HTMLElement | null>(null);
+
+	function openAction(key: keyof typeof accountActions) {
+		if (document.activeElement instanceof HTMLElement) {
+			trigger.current = document.activeElement;
+		}
+		setActiveAction(key);
+	}
+
+	function dismissAction() {
+		setActiveAction(undefined);
+		requestAnimationFrame(() => trigger.current?.focus());
+	}
 
 	return (
-		<Screen>
-			<div className="playground">
-				<section className="playground-intro">
-					<AgentArt />
-					<AppText variant="display">Meet your agent</AppText>
-					<AppText>
-						Preview an invitation and see how meeting notes will appear.
+		<main className="welcome">
+			<AgentArt welcome />
+			<section className="welcome-content" aria-label="Welcome">
+				<div className="welcome-copy">
+					<AppText variant="display" className="welcome-title">
+						{"Your agents,\nFor your meetings"}
 					</AppText>
-					<AppButton
-						ref={inviteButton}
-						onPress={() => {
-							returnToInvite.current = true;
-							router.push("/invite");
-						}}
-					>
-						Invite to a meeting
-					</AppButton>
-				</section>
-
-				<div className="playground-details">
-					<section className="detail-section">
-						<AppText variant="section">Sample meeting</AppText>
-						{meeting.data ? (
-							<>
-								<View className="flex-row items-center gap-3 pb-2">
-									<CalendarDays size={20} aria-hidden />
-									<View className="flex-1 gap-1">
-										<AppText variant="label">{meeting.data.title}</AppText>
-										<AppText variant="detail">{meeting.data.duration}</AppText>
-									</View>
-								</View>
-								<div className="sample-links">
-									<AppLink href="/notes" className="sample-link">
-										<FileText size={18} aria-hidden />
-										<span>Read sample notes</span>
-										<ChevronRight size={16} aria-hidden />
-									</AppLink>
-									<AppLink href="/attachments" className="sample-link">
-										<Paperclip size={18} aria-hidden />
-										<span>View sample attachments</span>
-										<ChevronRight size={16} aria-hidden />
-									</AppLink>
-								</div>
-							</>
-						) : (
-							<div role="status">
-								<AppText variant="detail">
-									{meeting.isError
-										? "Sample meeting unavailable."
-										: "Loading sample meeting…"}
-								</AppText>
-							</div>
-						)}
-					</section>
-
-					<section className="detail-section">
-						<AppText variant="section">Settings</AppText>
-						<div className="settings">
-							<Host
-								colorScheme={theme === "dark" ? "dark" : "light"}
-								ignoreSafeArea="all"
-							>
-								<Switch
-									label="Meeting reminders"
-									value={reminders}
-									onValueChange={setReminders}
-								/>
-								<Switch
-									label="Dark appearance"
-									value={theme === "dark"}
-									onValueChange={(dark) =>
-										Uniwind.setTheme(dark ? "dark" : "light")
-									}
-								/>
-							</Host>
-						</div>
-					</section>
+					<AppText className="welcome-subtitle">
+						AI that handles meetings for you.
+					</AppText>
 				</div>
-			</div>
-		</Screen>
+				<span className="sr-only" id="welcome-auth-availability">
+					Authentication is unavailable in this preview. Open an option for
+					details.
+				</span>
+				<div className="welcome-actions">
+					<AppButton
+						aria-haspopup="dialog"
+						aria-describedby="welcome-auth-availability"
+						className="welcome-action"
+						leading={<GoogleMark />}
+						onPress={() => openAction("google")}
+					>
+						Login with Google
+					</AppButton>
+					<AppButton
+						aria-haspopup="dialog"
+						aria-describedby="welcome-auth-availability"
+						className="welcome-action welcome-action-secondary"
+						variant="secondary"
+						onPress={() => openAction("email")}
+					>
+						Continue with email
+					</AppButton>
+				</div>
+				<button
+					type="button"
+					className="welcome-account"
+					aria-label="Sign up"
+					aria-haspopup="dialog"
+					aria-describedby="welcome-auth-availability"
+					onClick={() => openAction("signUp")}
+				>
+					<span className="welcome-account-phone">not having an account?</span>
+					<span className="welcome-account-desktop">
+						{"Don't have an account?"} <strong>Sign up</strong>
+					</span>
+					<ChevronRight size={12} aria-hidden />
+				</button>
+			</section>
+			{action && (
+				<Sheet title={action.title} onDismiss={dismissAction}>
+					<AppText variant="section">{action.title}</AppText>
+					<AppText>{action.message}</AppText>
+					<AppButton variant="secondary" onPress={dismissAction}>
+						Close
+					</AppButton>
+				</Sheet>
+			)}
+		</main>
 	);
 }
