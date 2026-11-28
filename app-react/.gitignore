@@ -1,2 +1,10 @@
 .agents/
 AGENTS.md
+node_modules/
+.expo/
+dist/
+android/
+ios/
+.env*
+*.jks
+*.keystore
