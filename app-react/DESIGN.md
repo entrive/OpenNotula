@@ -408,7 +408,7 @@ The supplied desktop and phone welcome board governs the browser entry route at 
 
 The pale upper-left highlight and two white eyes are the single brand illustration. Use the shared eye component, a local Google mark, the Inter hierarchy, and the existing action-accessible fill. Preserve the reference's artwork proportions and keep the controls readable at larger text sizes. The supplied board shows light mode. Use the app's existing dark tokens for the dark appearance.
 
-Continue with email opens `/signup`. Google sign-in and account registration show availability dialogs while their integrations are pending. The supplied board's artwork dash is decorative.
+Continue with email and Sign up open `/signup`. Google sign-in shows an availability dialog while its integration is pending. The supplied board's artwork dash is decorative.
 
 The web email board governs `/signup`. The desktop form replaces the welcome content with a short crossfade while the shared artwork stays in the same position. The phone form uses a full-height sheet and a centered grip. A downward drag follows the finger and dismisses the sheet past a threshold. The grip also works as a Back button for keyboard and assistive technology. On desktop use the back chevron. Honor reduced motion for both directions.
 

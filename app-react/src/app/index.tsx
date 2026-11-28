@@ -10,10 +10,6 @@ const accountActions = {
 		title: "Login with Google",
 		message: "Google sign-in is unavailable in this preview.",
 	},
-	signUp: {
-		title: "Sign up",
-		message: "Account registration is unavailable in this preview.",
-	},
 };
 
 function GoogleMark() {
@@ -48,18 +44,26 @@ export default function Welcome() {
 	const trigger = useRef<HTMLElement | null>(null);
 	const router = useRouter();
 	const emailButton = useRef<ComponentRef<typeof AppButton>>(null);
-	const returnToEmail = useRef(false);
+	const signUpButton = useRef<HTMLButtonElement>(null);
+	const returnTarget = useRef<"email" | "signUp" | null>(null);
 
 	useFocusEffect(
 		useCallback(() => {
-			if (!returnToEmail.current) return;
+			const target = returnTarget.current;
+			if (!target) return;
 			const frame = requestAnimationFrame(() => {
-				returnToEmail.current = false;
-				emailButton.current?.focus();
+				returnTarget.current = null;
+				if (target === "email") emailButton.current?.focus();
+				else signUpButton.current?.focus();
 			});
 			return () => cancelAnimationFrame(frame);
 		}, []),
 	);
+
+	function openEmailSignIn(source: "email" | "signUp") {
+		returnTarget.current = source;
+		router.push("/signup");
+	}
 
 	function openAction(key: keyof typeof accountActions) {
 		if (document.activeElement instanceof HTMLElement) {
@@ -103,21 +107,17 @@ export default function Welcome() {
 						ref={emailButton}
 						className="welcome-action welcome-action-secondary"
 						variant="secondary"
-						onPress={() => {
-							returnToEmail.current = true;
-							router.push("/signup");
-						}}
+						onPress={() => openEmailSignIn("email")}
 					>
 						Continue with email
 					</AppButton>
 				</div>
 				<button
+					ref={signUpButton}
 					type="button"
 					className="welcome-account"
 					aria-label="Sign up"
-					aria-haspopup="dialog"
-					aria-describedby="welcome-auth-availability"
-					onClick={() => openAction("signUp")}
+					onClick={() => openEmailSignIn("signUp")}
 				>
 					<span className="welcome-account-phone">not having an account?</span>
 					<span className="welcome-account-desktop">
