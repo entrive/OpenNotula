@@ -1,0 +1,43 @@
+{
+	"files": {
+		"includes": ["**", "!src/uniwind-types.d.ts", "!src/graphify-out"]
+	},
+	"formatter": {
+		"enabled": true
+	},
+	"linter": {
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"noReactNativeRawText": {
+					"level": "error",
+					"options": {
+						"skip": [
+							"AppText",
+							"AppButton",
+							"Typography",
+							"Button.Label",
+							"Label",
+							"span",
+							"h2",
+							"p"
+						]
+					}
+				}
+			}
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	}
+}

@@ -1,0 +1,19 @@
+{
+	"expo": {
+		"name": "Meeting Agent",
+		"slug": "meeting-agent",
+		"version": "1.1.0",
+		"userInterfaceStyle": "automatic",
+		"platforms": ["web"],
+		"web": {
+			"bundler": "metro",
+			"output": "static"
+		},
+		"plugins": ["expo-router", "expo-font"],
+		"experiments": {
+			"chunking": {
+				"mode": "granular"
+			}
+		}
+	}
+}

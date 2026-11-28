@@ -1,2 +1,14 @@
 .agents/*
-app-react/*
+app-react/.agents/
+app-react/.env*
+app-react/.expo/
+app-react/android/
+app-react/dist/
+app-react/expo-env.d.ts
+app-react/ios/
+app-react/node_modules/
+app-react/*.jks
+app-react/*.keystore
+app-react/graphify-out/*
+!app-react/graphify-out/GRAPH_REPORT.md
+!app-react/graphify-out/graph.json
