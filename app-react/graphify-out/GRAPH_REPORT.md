@@ -1,17 +1,17 @@
 # Graph Report - app-react  (2026-11-28)
 
 ## Corpus Check
-- 24 files · ~12,166 words
+- 25 files · ~12,941 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: .lock 1, .css 1)
 
 ## Summary
-- 294 nodes · 383 edges · 19 communities (16 shown, 3 thin omitted)
+- 302 nodes · 405 edges · 19 communities (16 shown, 3 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 7 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0045a57e`
+- Built from commit: `3df97a95`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -25,8 +25,8 @@
 - notes.tsx
 - expo
 - Meeting Agent Web
-- attachments.tsx
-- meeting-link.ts
+- expo
+- engines
 - scripts
 - Changelog
 - tsconfig.json
@@ -38,27 +38,27 @@
 
 ## God Nodes (most connected - your core abstractions)
 1. `Mobile Design Specification` - 20 edges
-2. `AgentArt()` - 13 edges
-3. `AppText()` - 13 edges
+2. `AgentArt()` - 15 edges
+3. `AppText()` - 15 edges
 4. `expo` - 9 edges
-5. `react` - 8 edges
-6. `Welcome()` - 8 edges
-7. `Screen()` - 8 edges
-8. `scripts` - 7 edges
-9. `expo-router` - 7 edges
-10. `Invite()` - 7 edges
+5. `expo-router` - 9 edges
+6. `react` - 9 edges
+7. `SignUp()` - 9 edges
+8. `AppButton()` - 9 edges
+9. `Welcome()` - 8 edges
+10. `Screen()` - 8 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `2.3 Component responsibility matrix` --references--> `AppText()`  [INFERRED]
-  app-react/DESIGN.md → app-react/src/components/product.tsx
+  DESIGN.md → src/components/product.tsx
 - `5. Shared product components` --references--> `AppText()`  [INFERRED]
-  app-react/DESIGN.md → app-react/src/components/product.tsx
-- `AttachmentsScreen()` --calls--> `AppText()`  [EXTRACTED]
-  app-react/src/app/attachments.tsx → app-react/src/components/product.tsx
-- `AttachmentsScreen()` --calls--> `Screen()`  [EXTRACTED]
-  app-react/src/app/attachments.tsx → app-react/src/components/product.tsx
+  DESIGN.md → src/components/product.tsx
 - `Welcome()` --calls--> `AgentArt()`  [EXTRACTED]
-  app-react/src/app/index.tsx → app-react/src/components/agent-art.tsx
+  src/app/index.tsx → src/components/agent-art.tsx
+- `Notes()` --calls--> `Screen()`  [EXTRACTED]
+  src/app/notes.tsx → src/components/product.tsx
+- `Playground()` --calls--> `AgentArt()`  [EXTRACTED]
+  src/app/playground.tsx → src/components/agent-art.tsx
 
 ## Import Cycles
 - None detected.
@@ -70,16 +70,16 @@ Cohesion: 0.04
 Nodes (52): dependencies, expo, expo-asset, expo-blur, expo-constants, @expo/dom-webview, expo-font, expo-glass-effect (+44 more)
 
 ### Community 1 - "package.json"
-Cohesion: 0.04
-Nodes (47): engines, node, expo, install, exclude, main, name, packageManager (+39 more)
+Cohesion: 0.05
+Nodes (38): main, name, packageManager, private, version, @biomejs/biome, expo-asset, expo-blur (+30 more)
 
 ### Community 2 - "index.tsx"
-Cohesion: 0.17
-Nodes (19): expo-router, lucide-react-native, react, react-native, accountActions, GoogleMark(), Welcome(), Invite() (+11 more)
+Cohesion: 0.09
+Nodes (32): 5. Shared product components, expo-router, @expo/ui, lucide-react-native, mermaid, pdfjs-dist, react, react-native (+24 more)
 
 ### Community 3 - "Mobile Design Specification"
 Cohesion: 0.06
-Nodes (34): 0. Authority and scope, 10. Future screens: extend the language, not the mockup, 11. Responsive and accessible behavior, 12.1 Expo Web welcome, 12.2 Expo Web playground, 12. Web adaptation, 13. Anti-slop rules (mandatory), 14. AI agent workflow (+26 more)
+Nodes (33): 0. Authority and scope, 10. Future screens: extend the language, not the mockup, 11. Responsive and accessible behavior, 12.1 Expo Web welcome, 12.2 Expo Web playground, 12. Web adaptation, 13. Anti-slop rules (mandatory), 14. AI agent workflow (+25 more)
 
 ### Community 4 - "biome.json"
 Cohesion: 0.10
@@ -101,9 +101,9 @@ Nodes (13): mode, chunking, expo, experiments, name, platforms, plugins, slug (+
 Cohesion: 0.20
 Nodes (7): Checks, Meeting Agent Web, Project layout, Run locally, Intentional deviations, OpenBot parity, Shared engineering patterns
 
-### Community 9 - "attachments.tsx"
-Cohesion: 0.33
-Nodes (5): mermaid, pdfjs-dist, AttachmentsScreen(), Attachments(), samplePdf()
+### Community 9 - "expo"
+Cohesion: 0.67
+Nodes (3): expo, install, exclude
 
 ### Community 11 - "scripts"
 Cohesion: 0.29
@@ -126,28 +126,28 @@ Cohesion: 0.50
 Nodes (3): Meeting Agent playground, Reuse, Route source
 
 ### Community 17 - "AgentArt"
-Cohesion: 0.39
-Nodes (9): AgentArt(), followPointer(), leaveDocument(), releasePointer(), resetGaze(), scheduleBlink(), stopMotion(), syncMotion() (+1 more)
+Cohesion: 0.20
+Nodes (12): SignUp(), dismiss(), endDrag(), AgentArt(), followPointer(), leaveDocument(), releasePointer(), resetGaze() (+4 more)
 
 ## Knowledge Gaps
 - **34 isolated node(s):** `@expo/dom-webview`, `@expo/metro-runtime`, `@legendapp/list`, `@react-native-masked-view/masked-view`, `@shopify/react-native-skia` (+29 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 186 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 190 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **3 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `dependencies` connect `dependencies` to `package.json`?**
-  _High betweenness centrality (0.248) - this node is a cross-community bridge._
+  _High betweenness centrality (0.244) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `AgentArt()` (e.g. with `followPointer()` and `leaveDocument()`) actually correct?**
   _`AgentArt()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `@expo/dom-webview`, `@expo/metro-runtime`, `@legendapp/list` to the rest of the system?**
   _34 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `dependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.038461538461538464 - nodes in this community are weakly interconnected._
-- **Why does `AppText()` connect `index.tsx` to `attachments.tsx`, `Mobile Design Specification`?**
-  _High betweenness centrality (0.201) - this node is a cross-community bridge._
+- **Why does `AppText()` connect `index.tsx` to `AgentArt`, `Mobile Design Specification`?**
+  _High betweenness centrality (0.202) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `AppText()` (e.g. with `2.3 Component responsibility matrix` and `5. Shared product components`) actually correct?**
   _`AppText()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.041666666666666664 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05128205128205128 - nodes in this community are weakly interconnected._

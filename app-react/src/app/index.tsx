@@ -1,5 +1,6 @@
+import { useFocusEffect, useRouter } from "expo-router";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import { useRef, useState } from "react";
+import { type ComponentRef, useCallback, useRef, useState } from "react";
 import { AgentArt } from "../components/agent-art";
 import { AppButton, AppText } from "../components/product";
 import { Sheet } from "../components/sheet";
@@ -8,10 +9,6 @@ const accountActions = {
 	google: {
 		title: "Login with Google",
 		message: "Google sign-in is unavailable in this preview.",
-	},
-	email: {
-		title: "Continue with email",
-		message: "Email sign-in is unavailable in this preview.",
 	},
 	signUp: {
 		title: "Sign up",
@@ -49,6 +46,20 @@ export default function Welcome() {
 		useState<keyof typeof accountActions>();
 	const action = activeAction ? accountActions[activeAction] : undefined;
 	const trigger = useRef<HTMLElement | null>(null);
+	const router = useRouter();
+	const emailButton = useRef<ComponentRef<typeof AppButton>>(null);
+	const returnToEmail = useRef(false);
+
+	useFocusEffect(
+		useCallback(() => {
+			if (!returnToEmail.current) return;
+			const frame = requestAnimationFrame(() => {
+				returnToEmail.current = false;
+				emailButton.current?.focus();
+			});
+			return () => cancelAnimationFrame(frame);
+		}, []),
+	);
 
 	function openAction(key: keyof typeof accountActions) {
 		if (document.activeElement instanceof HTMLElement) {
@@ -89,11 +100,13 @@ export default function Welcome() {
 						Login with Google
 					</AppButton>
 					<AppButton
-						aria-haspopup="dialog"
-						aria-describedby="welcome-auth-availability"
+						ref={emailButton}
 						className="welcome-action welcome-action-secondary"
 						variant="secondary"
-						onPress={() => openAction("email")}
+						onPress={() => {
+							returnToEmail.current = true;
+							router.push("/signup");
+						}}
 					>
 						Continue with email
 					</AppButton>
