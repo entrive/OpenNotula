@@ -2,6 +2,10 @@
 
 ## [1.2.0] - 2026-11-28
 
+### Added
+
+- Add the responsive Meet Your Agents first-run page at `/app`, with desktop artwork morph, reduced-motion support, dummy new-user state, and a returning-user home placeholder.
+
 ### Changed
 
 - Use the supplied phone and desktop welcome design at `/`. The previous homepage is available at `/playground` and archived under `markdowned/`.

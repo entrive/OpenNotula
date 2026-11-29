@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import { useIsFocused } from "expo-router/react-navigation";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { type ComponentRef, useCallback, useRef, useState } from "react";
 import { AgentArt } from "../components/agent-art";
@@ -38,6 +39,7 @@ function GoogleMark() {
 }
 
 export default function Welcome() {
+	const focused = useIsFocused();
 	const [activeAction, setActiveAction] =
 		useState<keyof typeof accountActions>();
 	const action = activeAction ? accountActions[activeAction] : undefined;
@@ -78,7 +80,11 @@ export default function Welcome() {
 	}
 
 	return (
-		<main className="welcome">
+		<main
+			className={`welcome${focused ? "" : " is-behind"}`}
+			aria-hidden={!focused}
+			inert={!focused}
+		>
 			<AgentArt welcome />
 			<section className="welcome-content" aria-label="Welcome">
 				<div className="welcome-copy">

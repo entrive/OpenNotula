@@ -420,6 +420,12 @@ The playground applies the local brand to a small meeting workflow. Use the exis
 
 Use the Inter hierarchy and the semantic colors in `global.css` for every route. Keep dark mode legible and respect the browser preference by default. The layout stacks naturally at narrow widths and gains a two-column home once both columns can comfortably fit the sample links and settings. Preserve safe-area padding. The same invitation route presents a bottom sheet on narrow screens and a centered dialog at wider widths. Use browser modal behavior for keyboard containment, Escape and focus return. Keep the primary action blue, the control surfaces neutral, and the mascot blink brief and optional under reduced motion.
 
+### 12.3 Expo Web onboarding
+
+`/app` opens Meet Your Agents for a new user. Keep the desktop split at the welcome proportions, with the blue agent circle and provider marks on the left and centered copy, paired actions and two progress dots on the right. On phones, stack the illustration above copy and bottom actions; retain safe-area spacing and allow scrolling on short screens.
+
+On desktop, the verified signup artwork and onboarding avatar share a named View Transition so the gradient panel resolves into the solid circle over 820 ms. Phones use a short fade. Provider marks enter in a brief stagger and float independently; pause them when hidden, off-screen or reduced motion is enabled. Back, Skip and Get Started remain keyboard accessible. Until auth and integration services exist, identify OTP and next-step behavior as preview states and never imply that an email was sent.
+
 ## 13. Anti-slop rules (mandatory)
 
 - No generic hero cards, bento grids, statistics, decorative badges, sparkle icons or marketing sections without functional requirements.

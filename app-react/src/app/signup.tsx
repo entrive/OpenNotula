@@ -1,18 +1,34 @@
 import { useRouter } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
-import { Input } from "heroui-native/input";
-import { TextField } from "heroui-native/text-field";
-import Check from "lucide-react-native/icons/check";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import Mail from "lucide-react-native/icons/mail";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { AgentArt } from "../components/agent-art";
+import { EmailStep } from "../components/auth/email-step";
+import { OtpStep } from "../components/auth/otp-step";
 import { AppButton, AppText } from "../components/product";
+import { Sheet } from "../components/sheet";
+import {
+	type AuthStep,
+	OTP_LENGTH,
+	RESEND_COOLDOWN_SECONDS,
+	sendCode,
+	verifyCode,
+} from "../features/auth/email-verification";
+import { transitionWithAgentMorph } from "../features/onboarding/onboarding-transition";
 
 const emailAddress = z.email();
-const unavailable = "Email verification is unavailable in this preview.";
 const easing = "cubic-bezier(0.2, 0.75, 0.25, 1)";
+const legalNotices = {
+	terms: {
+		title: "Terms of Service",
+		message: "Terms of Service are unavailable in this preview.",
+	},
+	privacy: {
+		title: "Privacy Policy",
+		message: "Privacy Policy is unavailable in this preview.",
+	},
+};
 
 export default function SignUp() {
 	const router = useRouter();
@@ -20,24 +36,58 @@ export default function SignUp() {
 	const panel = useRef<HTMLElement>(null);
 	const intro = useRef<HTMLElement>(null);
 	const dismissing = useRef(false);
+	const requestId = useRef(0);
 	const drag = useRef<{
 		pointer: number;
 		start: number;
 		offset: number;
 	} | null>(null);
 	const dragged = useRef(false);
+
+	const [step, setStep] = useState<AuthStep>("email");
 	const [email, setEmail] = useState("");
-	const [feedback, setFeedback] = useState<"invalid" | "unavailable">();
-	const valid = emailAddress.safeParse(email.trim()).success;
+	const [invalidError, setInvalidError] = useState(false);
+	const [code, setCode] = useState("");
+	const [secondsLeft, setSecondsLeft] = useState(0);
+	const [verified, setVerified] = useState(false);
+	const [activeLegal, setActiveLegal] = useState<keyof typeof legalNotices>();
+
+	const legal = activeLegal ? legalNotices[activeLegal] : undefined;
+	const legalTrigger = useRef<HTMLElement | null>(null);
+	const trimmedEmail = email.trim();
+	const valid = emailAddress.safeParse(trimmedEmail).success;
 
 	useEffect(() => {
 		if (focused) intro.current?.focus({ preventScroll: true });
 	}, [focused]);
 
+	useEffect(() => {
+		return () => {
+			requestId.current += 1;
+		};
+	}, []);
+
+	useEffect(() => {
+		if ((step !== "otp" && step !== "verifying") || secondsLeft <= 0) return;
+		const timer = window.setInterval(() => {
+			setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+		}, 1000);
+		return () => window.clearInterval(timer);
+	}, [step, secondsLeft]);
+
+	useEffect(() => {
+		if (!verified) return;
+		const timer = window.setTimeout(() => {
+			transitionWithAgentMorph(() => router.replace("/app"));
+		}, 900);
+		return () => window.clearTimeout(timer);
+	}, [router, verified]);
+
 	function dismiss() {
 		const element = panel.current;
 		if (!element || dismissing.current) return;
 		dismissing.current = true;
+		requestId.current += 1;
 
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			router.dismissTo("/");
@@ -112,15 +162,82 @@ export default function SignUp() {
 		}
 	}
 
-	function submitEmail() {
-		setFeedback(valid ? "unavailable" : "invalid");
+	async function handleSendCode() {
+		if (step === "sending") return;
+		if (!valid) {
+			setInvalidError(true);
+			return;
+		}
+
+		const id = ++requestId.current;
+		setInvalidError(false);
+		setStep("sending");
+		await sendCode(trimmedEmail);
+		if (requestId.current !== id) return;
+
+		setCode("");
+		setVerified(false);
+		setSecondsLeft(RESEND_COOLDOWN_SECONDS);
+		setStep("otp");
 	}
+
+	function handleResend() {
+		if (step !== "otp" || secondsLeft > 0) return;
+		const id = ++requestId.current;
+		setCode("");
+		setSecondsLeft(RESEND_COOLDOWN_SECONDS);
+		void sendCode(trimmedEmail).then(() => {
+			if (requestId.current !== id) return;
+		});
+	}
+
+	function handleChangeEmail() {
+		if (step === "verifying") return;
+		requestId.current += 1;
+		setCode("");
+		setSecondsLeft(0);
+		setVerified(false);
+		setStep("email");
+	}
+
+	async function handleVerifyCode() {
+		const cleanCode = code.replace(/\D/g, "");
+		if (step !== "otp" || cleanCode.length !== OTP_LENGTH) return;
+		const id = ++requestId.current;
+		setStep("verifying");
+		await verifyCode(trimmedEmail, cleanCode);
+		if (requestId.current !== id) return;
+
+		setVerified(true);
+		setStep("otp");
+	}
+
+	function openLegal(key: keyof typeof legalNotices) {
+		if (document.activeElement instanceof HTMLElement) {
+			legalTrigger.current = document.activeElement;
+		}
+		setActiveLegal(key);
+	}
+
+	function dismissLegal() {
+		setActiveLegal(undefined);
+		requestAnimationFrame(() => legalTrigger.current?.focus());
+	}
+
+	const liveAnnouncement =
+		step === "sending"
+			? "Sending verification code."
+			: step === "verifying"
+				? "Verifying code."
+				: verified
+					? "Email verified."
+					: "";
 
 	return (
 		<main
 			className="welcome signup"
 			onKeyDown={(event) => {
-				if (event.key === "Escape") {
+				if (event.key === "Escape" && !legal) {
 					event.preventDefault();
 					dismiss();
 				}
@@ -151,76 +268,49 @@ export default function SignUp() {
 					<ChevronLeft size={26} strokeWidth={1.8} aria-hidden />
 				</button>
 				<div className="signup-content">
-					<section
-						className="signup-intro"
-						ref={intro}
-						tabIndex={-1}
-						aria-labelledby="signup-title"
-					>
-						<div id="signup-title">
-							<AppText variant="display" className="signup-title">
-								Sign in with email
-							</AppText>
-						</div>
-						<AppText className="signup-description">
-							Enter your email address. You’ll use a one-time verification code
-							to sign in.
-						</AppText>
-					</section>
-					<TextField
-						className="signup-field"
-						isInvalid={feedback === "invalid"}
-					>
-						<label htmlFor="signup-email">
-							<AppText className="signup-label">Email Address</AppText>
-						</label>
-						<div className="signup-input">
-							<Mail size={18} strokeWidth={1.7} aria-hidden />
-							<Input
-								id="signup-email"
-								className="signup-input-control"
-								value={email}
-								autoComplete="email"
-								inputMode="email"
-								keyboardType="email-address"
-								autoCapitalize="none"
-								autoCorrect={false}
-								placeholder="you@example.com"
-								aria-invalid={feedback === "invalid"}
-								aria-describedby={
-									feedback === "invalid" ? "signup-email-error" : undefined
-								}
-								returnKeyType="go"
-								onChangeText={(value) => {
-									setEmail(value);
-									setFeedback(undefined);
-								}}
-								onSubmitEditing={submitEmail}
-							/>
-							{valid && (
-								<span className="signup-valid" aria-hidden="true">
-									<Check size={12} strokeWidth={2.4} />
-								</span>
-							)}
-						</div>
-						{feedback === "invalid" && (
-							<div id="signup-email-error" role="alert">
-								<AppText variant="error">Enter a valid email address.</AppText>
-							</div>
-						)}
-					</TextField>
-					<AppButton className="signup-submit" onPress={submitEmail}>
-						Continue
-					</AppButton>
-					<div className="signup-footer">
-						<p role="status">
-							{feedback === "unavailable"
-								? "No code was sent. Email verification is unavailable in this preview."
-								: unavailable}
-						</p>
-					</div>
+					<span className="sr-only" aria-live="polite">
+						{liveAnnouncement}
+					</span>
+					{step === "email" || step === "sending" ? (
+						<EmailStep
+							introRef={intro}
+							email={email}
+							valid={valid}
+							invalidError={invalidError}
+							isSending={step === "sending"}
+							onEmailChange={(value) => {
+								setEmail(value);
+								setInvalidError(false);
+							}}
+							onSubmit={handleSendCode}
+							onOpenLegal={openLegal}
+						/>
+					) : (
+						<OtpStep
+							introRef={intro}
+							email={trimmedEmail}
+							code={code}
+							secondsLeft={secondsLeft}
+							isVerifying={step === "verifying"}
+							isVerified={verified}
+							onCodeChange={setCode}
+							onResend={handleResend}
+							onChangeEmail={handleChangeEmail}
+							onVerify={handleVerifyCode}
+							onDone={dismiss}
+						/>
+					)}
 				</div>
 			</section>
+			{legal && (
+				<Sheet title={legal.title} onDismiss={dismissLegal}>
+					<AppText variant="section">{legal.title}</AppText>
+					<AppText>{legal.message}</AppText>
+					<AppButton variant="secondary" onPress={dismissLegal}>
+						Close
+					</AppButton>
+				</Sheet>
+			)}
 		</main>
 	);
 }
