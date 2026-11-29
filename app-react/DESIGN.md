@@ -426,6 +426,14 @@ Use the Inter hierarchy and the semantic colors in `global.css` for every route.
 
 On desktop, the verified signup artwork and onboarding avatar share a named View Transition so the gradient panel resolves into the solid circle over 820 ms. Phones use a short fade. Provider marks enter in a brief stagger and float independently; pause them when hidden, off-screen or reduced motion is enabled. Back, Skip and Get Started remain keyboard accessible. Segment 2 keeps the artwork mounted on desktop and transitions it to the integration composition; phones show the list without the artwork. The invite sheet reuses the shared `Sheet` dialog and is a UI preview: link submission waits briefly, sends nothing and must not be presented as a real invitation. Until auth and integration services exist, identify OTP and next-step behavior as preview states and never imply that an email was sent.
 
+### 12.4 Expo Web chat
+
+The signed-in `/app` reference governs the workspace shell: a roughly 290 px desktop sidebar and flexible white conversation canvas, with account controls and history anchored in the sidebar. At compact widths, the sidebar becomes a dismissible leading drawer and the chat canvas remains primary. Keep the centered Chat / Meet segmented control, account avatar, eye mascot, greeting, three supplied suggestions, and rounded composer in that order. Meet is a labeled placeholder until a meeting service exists.
+
+Reuse semantic palette tokens and the existing Inter and Lucide treatments. Keep the first screen quiet and content-led; do not add new cards, gradients, badges, or dashboard panels. The composer stays at the bottom with safe-area spacing, grows to five lines, and retains its draft per conversation. Virtualized transcript rows sit above it; follow new output only while the person remains at the latest message and offer a jump control after they scroll away.
+
+Until a compatible chat service exists, say `Local preview` near chat output and label any adapter response as a capability notice. Local file selection and preview are real browser actions, but are not uploads. Never imply that the app generated an answer, saved a remote conversation, uploaded a file, or transcribed audio without the corresponding service. Preserve light/dark semantic theme and visible keyboard focus. English is the default locale; Indonesian is available from the account header.
+
 ## 13. Anti-slop rules (mandatory)
 
 - No generic hero cards, bento grids, statistics, decorative badges, sparkle icons or marketing sections without functional requirements.

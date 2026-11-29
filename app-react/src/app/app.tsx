@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { MeetAgentsStep } from "../components/onboarding/meet-agents-step";
 import { OnboardingLayout } from "../components/onboarding/onboarding-layout";
 import { WhereAgentsWorkStep } from "../components/onboarding/where-agents-work-step";
-import { AppText } from "../components/product";
+import { AppShell } from "../features/chat/app-shell";
 import {
 	completeOnboarding,
 	isNewUser,
@@ -26,9 +26,7 @@ export default function AppHome() {
 
 	useEffect(() => {
 		if (showOnboarding !== false) return;
-		const heading = document.querySelector<HTMLElement>(
-			".app-home-placeholder h1",
-		);
+		const heading = document.querySelector<HTMLElement>(".chat-shell h1");
 		if (!heading) return;
 		heading.tabIndex = -1;
 		heading.focus({ preventScroll: true });
@@ -48,14 +46,7 @@ export default function AppHome() {
 	}
 
 	if (!showOnboarding) {
-		return (
-			<main className="app-home-placeholder">
-				<AppText variant="display">Your meetings</AppText>
-				<AppText className="app-home-description">
-					Your meeting workspace will appear here.
-				</AppText>
-			</main>
-		);
+		return <AppShell />;
 	}
 
 	return (

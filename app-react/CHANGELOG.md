@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.3.0] - 2026-11-29
+
+### Added
+
+- Add the responsive signed-in `/app` chat workspace with conversation history, local drafts, virtualized preview transcripts, and a typed local adapter.
+- Add browser attachment staging and previews, safe Markdown display, queue controls, optional browser speech recognition, and an OpenBot parity ledger.
+
+### Changed
+
+- Replace the returning-user `/app` placeholder while preserving the first-run onboarding flow.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added
