@@ -148,6 +148,7 @@ export function AppShell() {
 	const [query, setQuery] = useState("");
 	const [showArchived, setShowArchived] = useState(false);
 	const [sidebarOpen, setSidebarOpen] = useState(false);
+	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 	const [isMobileLayout, setIsMobileLayout] = useState(false);
 	const [mode, setMode] = useState<"chat" | "meet">("chat");
 	const [busy, setBusy] = useState(false);
@@ -619,7 +620,9 @@ export function AppShell() {
 	}
 
 	return (
-		<div className={`chat-shell${sidebarOpen ? " sidebar-is-open" : ""}`}>
+		<div
+			className={`chat-shell${sidebarOpen ? " sidebar-is-open" : ""}${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}
+		>
 			{sidebarOpen && (
 				<button
 					type="button"
@@ -631,8 +634,14 @@ export function AppShell() {
 			<aside
 				className="chat-sidebar"
 				aria-label="Main navigation"
-				aria-hidden={isMobileLayout && !sidebarOpen}
-				inert={isMobileLayout && !sidebarOpen}
+				aria-hidden={
+					(isMobileLayout && !sidebarOpen) ||
+					(!isMobileLayout && sidebarCollapsed)
+				}
+				inert={
+					(isMobileLayout && !sidebarOpen) ||
+					(!isMobileLayout && sidebarCollapsed)
+				}
 				onTouchStart={(event) => {
 					touchStartX.current = event.touches[0]?.clientX ?? 0;
 				}}
@@ -812,9 +821,18 @@ export function AppShell() {
 					<button
 						type="button"
 						className="chat-icon-button chat-sidebar-toggle"
-						aria-label="Open navigation"
+						aria-label={
+							isMobileLayout || sidebarCollapsed
+								? "Open navigation"
+								: "Collapse navigation"
+						}
+						aria-expanded={isMobileLayout ? sidebarOpen : !sidebarCollapsed}
 						ref={sidebarToggle}
-						onClick={() => setSidebarOpen(true)}
+						onClick={() =>
+							isMobileLayout
+								? setSidebarOpen(true)
+								: setSidebarCollapsed((collapsed) => !collapsed)
+						}
 					>
 						<Menu size={20} />
 					</button>
@@ -860,6 +878,18 @@ export function AppShell() {
 						>
 							D
 						</button>
+						{notice && (
+							<div className="chat-toast" role="status">
+								<span>{notice}</span>
+								<button
+									type="button"
+									aria-label="Dismiss"
+									onClick={() => setNotice("")}
+								>
+									<X size={16} />
+								</button>
+							</div>
+						)}
 					</div>
 				</header>
 				{mode === "meet" ? (
@@ -921,6 +951,8 @@ export function AppShell() {
 										keyExtractor={(item: ChatMessage) => item.id}
 										estimatedItemSize={96}
 										style={{ flex: 1, minHeight: 0 }}
+										className="chat-message-scroll"
+										showsVerticalScrollIndicator={false}
 										maintainVisibleContentPosition={{ data: true, size: true }}
 										maintainScrollAtEnd={{ on: { dataAppend: true } }}
 										onScroll={(event) => {
@@ -1278,18 +1310,6 @@ export function AppShell() {
 					</>
 				)}
 			</main>
-			{notice && (
-				<div className="chat-toast" role="status">
-					<span>{notice}</span>
-					<button
-						type="button"
-						aria-label="Dismiss"
-						onClick={() => setNotice("")}
-					>
-						<X size={16} />
-					</button>
-				</div>
-			)}
 			{previewAttachment && (
 				<div className="chat-preview-overlay">
 					<button

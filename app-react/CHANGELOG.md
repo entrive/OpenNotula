@@ -6,6 +6,8 @@
 
 - Add the responsive signed-in `/app` chat workspace with conversation history, local drafts, virtualized preview transcripts, and a typed local adapter.
 - Add browser attachment staging and previews, safe Markdown display, queue controls, optional browser speech recognition, and an OpenBot parity ledger.
+- Improve chat transcript alignment, neutral composer focus treatment, and animated desktop sidebar collapse.
+- Add CJK-aware Markdown, fenced-code highlighting, KaTeX MathML, and Mermaid blocks to chat responses.
 
 ### Changed
 
