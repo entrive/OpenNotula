@@ -1,25 +1,19 @@
-import { useState } from "react";
 import { AppButton, AppText } from "../product";
-
-const onboardingSteps = [
-	{ id: "meet-agents", title: "Meet Your Agents" },
-] as const;
 
 export function MeetAgentsStep({
 	onSkip,
+	onContinue,
 	isLeaving,
 }: {
 	onSkip: () => void;
+	onContinue: () => void;
 	isLeaving: boolean;
 }) {
-	const [showNextStepNotice, setShowNextStepNotice] = useState(false);
-	const activeStep = onboardingSteps[0];
-
 	return (
 		<>
 			<div className="onboarding-copy">
 				<AppText variant="display" className="onboarding-title">
-					{activeStep.title}
+					Meet Your Agents
 				</AppText>
 				<AppText className="onboarding-description">
 					Let agents run your meeting tasks while you stay in control right from
@@ -31,7 +25,7 @@ export function MeetAgentsStep({
 					<AppButton
 						className="onboarding-action"
 						isDisabled={isLeaving}
-						onPress={() => setShowNextStepNotice(true)}
+						onPress={onContinue}
 					>
 						Get Started
 					</AppButton>
@@ -44,11 +38,6 @@ export function MeetAgentsStep({
 						Skip
 					</AppButton>
 				</div>
-				{showNextStepNotice && (
-					<p className="onboarding-notice" role="status">
-						Meeting integrations setup is coming next.
-					</p>
-				)}
 				<div
 					className="onboarding-pagination"
 					role="img"

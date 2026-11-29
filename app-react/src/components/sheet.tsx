@@ -11,10 +11,12 @@ const easing = "cubic-bezier(0.2, 0.75, 0.25, 1)";
 
 export function Sheet({
 	title,
+	titleId,
 	children,
 	onDismiss,
 }: {
 	title: string;
+	titleId?: string;
 	children: ReactNode;
 	onDismiss: () => void;
 }) {
@@ -135,7 +137,8 @@ export function Sheet({
 		<dialog
 			ref={dialog}
 			className="invite-dialog"
-			aria-label={title}
+			aria-labelledby={titleId}
+			aria-label={titleId ? undefined : title}
 			onPointerDown={(event) => {
 				outsideDown.current = isBackdropHit(event);
 			}}

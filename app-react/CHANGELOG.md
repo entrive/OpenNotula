@@ -5,6 +5,7 @@
 ### Added
 
 - Add the responsive Meet Your Agents first-run page at `/app`, with desktop artwork morph, reduced-motion support, dummy new-user state, and a returning-user home placeholder.
+- Add the meeting integration onboarding step with provider-specific invite sheet previews, shared provider marks, and responsive desktop/mobile layouts.
 
 ### Changed
 

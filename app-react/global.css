@@ -1154,7 +1154,7 @@ body {
 
 .onboarding-art {
 	position: relative;
-	container-type: inline-size;
+	container-type: size;
 	block-size: clamp(17rem, 52.4dvh, 28rem);
 	min-block-size: 0;
 	overflow: hidden;
@@ -1173,6 +1173,7 @@ body {
 	border-radius: 50%;
 	background: var(--app-brand);
 	transform: translateX(-50%);
+	transition: transform 600ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .onboarding-agent .agent-art {
@@ -1203,6 +1204,7 @@ body {
 	position: absolute;
 	inline-size: 3rem;
 	block-size: 2.75rem;
+	transition: translate 600ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .onboarding-app-enter,
@@ -1283,6 +1285,166 @@ body {
 	margin-block-start: clamp(1.75rem, 6.6dvh, 3.5rem);
 	text-align: center;
 	animation: onboarding-copy-in 380ms ease-out 720ms both;
+}
+
+.integration-step {
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+	gap: 1rem;
+	inline-size: 100%;
+	max-inline-size: 32rem;
+	min-block-size: min(calc(100dvh - 3rem), 38rem);
+	padding-block: 1.25rem 0;
+	animation: onboarding-copy-in 260ms ease-out both;
+}
+
+.integration-heading {
+	display: grid;
+	gap: 0.5rem;
+	text-align: start;
+}
+
+.integration-title {
+	max-inline-size: 18ch;
+	font-size: clamp(1.625rem, 7vw, 1.875rem);
+	line-height: 1.15;
+	letter-spacing: -0.025em;
+	text-align: start;
+}
+
+.integration-description {
+	color: var(--app-secondary-ink);
+	font-size: 0.9375rem;
+	line-height: 1.4;
+}
+
+.integration-list {
+	display: grid;
+	align-content: start;
+	gap: 0.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.meeting-provider {
+	display: grid;
+	grid-template-columns: 2.75rem minmax(0, 1fr) 1.5rem;
+	align-items: center;
+	gap: 0.75rem;
+	inline-size: 100%;
+	min-block-size: 4.75rem;
+	padding: 0.625rem 0.75rem;
+	border: 1px solid transparent;
+	border-radius: 1rem;
+	background: transparent;
+	color: var(--app-ink);
+	text-align: start;
+	cursor: pointer;
+	transition:
+		background-color 160ms ease,
+		border-color 160ms ease;
+}
+
+.meeting-provider:focus-visible {
+	outline: 2px solid var(--app-link-ink);
+	outline-offset: 2px;
+}
+
+.meeting-provider:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.meeting-provider:hover:not(:disabled) {
+	background: var(--app-control);
+}
+
+.meeting-provider-mark {
+	display: grid;
+	place-items: center;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+}
+
+.integration-list .meeting-provider-mark svg {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.meeting-provider-copy {
+	display: grid;
+	gap: 0.125rem;
+	min-inline-size: 0;
+}
+
+.meeting-provider-copy strong {
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.onboarding .integration-step .meeting-provider-copy > span {
+	color: var(--app-secondary-ink);
+	font-size: 0.8125rem;
+	line-height: 1.35;
+}
+
+.meeting-provider-chevron {
+	color: var(--app-secondary-ink);
+}
+
+.integration-footer {
+	display: grid;
+	gap: 0.5rem;
+	padding-block-start: 0.5rem;
+}
+
+.integration-skip-note {
+	color: var(--app-secondary-ink);
+	font-size: 0.75rem;
+	text-align: center;
+}
+
+.provider-invite-form {
+	display: grid;
+	gap: 0.75rem;
+}
+
+.provider-invite-title {
+	margin: 0;
+	font:
+		1.25rem / 1.3 Inter_600SemiBold,
+		Inter_700Bold,
+		system-ui,
+		sans-serif;
+	letter-spacing: -0.02em;
+}
+
+.provider-invite-description {
+	margin: 0;
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+.provider-invite-input {
+	inline-size: 100%;
+	min-block-size: 2.75rem;
+	padding: 0.625rem 0.875rem;
+	border: 1px solid var(--app-divider);
+	border-radius: var(--radius-field);
+	background: var(--app-field);
+	color: var(--app-ink);
+	font: inherit;
+}
+
+.provider-invite-input::placeholder {
+	color: var(--app-secondary-ink);
+}
+
+.provider-invite-submit {
+	margin-block-start: 0.125rem;
 }
 
 .onboarding-title {
@@ -1443,6 +1605,68 @@ body {
 		inset-inline-start: 45%;
 	}
 
+	.onboarding.is-integration-step .onboarding-agent {
+		transform: translateX(-50%) translate(-5cqw, -3cqh) scale(0.96);
+	}
+
+	.onboarding.is-integration-step .onboarding-app-meet {
+		translate: -4cqw -10cqh;
+	}
+
+	.onboarding.is-integration-step .onboarding-app-teams {
+		translate: 6cqw -1cqh;
+	}
+
+	.onboarding.is-integration-step .onboarding-app-zoom {
+		translate: -6cqw 0;
+	}
+
+	.onboarding-content:has(.integration-step) {
+		align-items: stretch;
+	}
+
+	.integration-step {
+		max-inline-size: 26.5rem;
+		min-block-size: calc(100dvh - 6rem);
+		margin: 1.5rem auto 0;
+		padding-block: 1.5rem 1rem;
+		gap: 1rem;
+	}
+
+	.integration-heading {
+		gap: 0.5rem;
+	}
+
+	.integration-title {
+		font-size: 1.875rem;
+	}
+
+	.integration-list {
+		gap: 0.375rem;
+	}
+
+	.meeting-provider {
+		min-block-size: 4.5rem;
+		border-color: var(--app-divider);
+		border-radius: 0.875rem;
+	}
+
+	.meeting-provider:hover:not(:disabled) {
+		border-color: color-mix(
+			in srgb,
+			var(--app-divider) 60%,
+			var(--app-secondary-ink)
+		);
+	}
+
+	.provider-invite-form {
+		gap: 0.875rem;
+	}
+
+	.invite-dialog:has(.provider-invite-form) {
+		max-inline-size: 29rem;
+	}
+
 	.onboarding-title {
 		font-size: 1.875rem;
 	}
@@ -1480,6 +1704,59 @@ body {
 }
 
 @media (width < 45rem) {
+	.onboarding.is-integration-step {
+		display: block;
+		min-block-size: 100dvh;
+	}
+
+	.onboarding.is-integration-step .onboarding-art {
+		display: none;
+	}
+
+	.onboarding.is-integration-step .onboarding-content {
+		min-block-size: 100dvh;
+		padding: 1.5rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+	}
+
+	.integration-step {
+		min-block-size: calc(100dvh - 2.75rem - env(safe-area-inset-bottom));
+		padding-block: 1rem 0;
+		gap: 0.75rem;
+	}
+
+	.integration-heading {
+		gap: 0.5rem;
+	}
+
+	.integration-title {
+		max-inline-size: 15ch;
+	}
+
+	.integration-list {
+		gap: 0;
+	}
+
+	.meeting-provider {
+		min-block-size: clamp(4.75rem, 12dvh, 6.25rem);
+		padding-inline: 0.25rem;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.meeting-provider:hover:not(:disabled) {
+		background: transparent;
+	}
+
+	.provider-invite-form {
+		text-align: center;
+	}
+
+	.invite-dialog:has(.provider-invite-form) {
+		min-block-size: 42dvh;
+		align-content: start;
+		gap: 0.75rem;
+		padding-block-start: 1rem;
+	}
 	.onboarding-app-teams {
 		inset-inline-end: 5%;
 		inline-size: 3rem;
@@ -1501,9 +1778,19 @@ body {
 	}
 
 	.onboarding-copy,
+	.integration-step,
 	.onboarding-app-enter,
 	.onboarding-app-float {
 		animation: none;
+	}
+
+	.onboarding-agent {
+		transition: none;
+	}
+
+	.onboarding-app {
+		transition: none;
+		translate: none;
 	}
 
 	.app-home-placeholder {

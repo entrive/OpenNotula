@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { MeetAgentsStep } from "../components/onboarding/meet-agents-step";
 import { OnboardingLayout } from "../components/onboarding/onboarding-layout";
+import { WhereAgentsWorkStep } from "../components/onboarding/where-agents-work-step";
 import { AppText } from "../components/product";
 import {
 	completeOnboarding,
@@ -9,9 +10,15 @@ import {
 } from "../features/onboarding/onboarding-state";
 import { transitionWithAgentMorph } from "../features/onboarding/onboarding-transition";
 
+const onboardingSteps = [
+	{ id: "meet-agents" },
+	{ id: "where-agents-work" },
+] as const;
+
 export default function AppHome() {
 	const router = useRouter();
 	const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
+	const [activeStep, setActiveStep] = useState(0);
 	const [isLeaving, setIsLeaving] = useState(false);
 	useEffect(() => {
 		setShowOnboarding(isNewUser());
@@ -53,10 +60,26 @@ export default function AppHome() {
 
 	return (
 		<OnboardingLayout
-			onBack={() => transitionWithAgentMorph(() => router.replace("/"))}
+			step={onboardingSteps[activeStep].id}
+			onBack={() => {
+				if (activeStep > 0) setActiveStep(activeStep - 1);
+				else transitionWithAgentMorph(() => router.replace("/"));
+			}}
 			isLeaving={isLeaving}
 		>
-			<MeetAgentsStep onSkip={() => setIsLeaving(true)} isLeaving={isLeaving} />
+			{activeStep === 0 ? (
+				<MeetAgentsStep
+					onSkip={() => setIsLeaving(true)}
+					onContinue={() => setActiveStep(1)}
+					isLeaving={isLeaving}
+				/>
+			) : (
+				<WhereAgentsWorkStep
+					onSkip={() => setIsLeaving(true)}
+					onComplete={() => setIsLeaving(true)}
+					isLeaving={isLeaving}
+				/>
+			)}
 		</OnboardingLayout>
 	);
 }

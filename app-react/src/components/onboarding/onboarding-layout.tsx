@@ -7,10 +7,12 @@ export function OnboardingLayout({
 	children,
 	onBack,
 	isLeaving = false,
+	step = "meet-agents",
 }: {
 	children: ReactNode;
 	onBack: () => void;
 	isLeaving?: boolean;
+	step?: string;
 }) {
 	useEffect(() => {
 		const heading = document.querySelector<HTMLElement>(".onboarding-title");
@@ -20,7 +22,9 @@ export function OnboardingLayout({
 	}, []);
 
 	return (
-		<main className={`onboarding${isLeaving ? " is-leaving" : ""}`}>
+		<main
+			className={`onboarding${isLeaving ? " is-leaving" : ""}${step === "where-agents-work" ? " is-integration-step" : ""}`}
+		>
 			<section
 				className="onboarding-art"
 				role="img"
@@ -33,7 +37,11 @@ export function OnboardingLayout({
 				<button
 					type="button"
 					className="onboarding-back"
-					aria-label="Back to welcome"
+					aria-label={
+						step === "where-agents-work"
+							? "Back to Meet Your Agents"
+							: "Back to welcome"
+					}
 					onClick={onBack}
 				>
 					<ChevronLeft size={22} strokeWidth={1.8} aria-hidden />

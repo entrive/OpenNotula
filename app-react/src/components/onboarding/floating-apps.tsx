@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-function MeetMark() {
+export function MeetMark() {
 	return (
 		<svg viewBox="0 0 48 40" aria-hidden="true" focusable="false">
 			<path
@@ -13,7 +13,7 @@ function MeetMark() {
 	);
 }
 
-function ZoomMark() {
+export function ZoomMark() {
 	return (
 		<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
 			<rect x="2" y="2" width="44" height="44" rx="12" fill="#4A9CF6" />
@@ -26,7 +26,7 @@ function ZoomMark() {
 	);
 }
 
-function TeamsMark() {
+export function TeamsMark() {
 	return (
 		<svg viewBox="0 0 56 48" aria-hidden="true" focusable="false">
 			<circle cx="43" cy="11" r="7" fill="#8B80F9" />
