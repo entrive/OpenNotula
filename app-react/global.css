@@ -2158,7 +2158,6 @@ body {
 	border: 1px solid var(--app-divider);
 	border-radius: 0.75rem;
 	background: var(--app-sheet);
-	box-shadow: 0 4px 12px color-mix(in srgb, var(--app-ink) 10%, transparent);
 }
 .conversation-menu-anchor.is-sidebar .conversation-menu {
 	inset-inline-start: auto;
@@ -2791,7 +2790,6 @@ body {
 	border: 1px solid var(--app-divider);
 	border-radius: 1rem;
 	background: var(--app-sheet);
-	box-shadow: 0 12px 36px color-mix(in srgb, var(--app-ink) 12%, transparent);
 }
 .chat-queue-panel > div,
 .chat-queue-panel > p {
@@ -2973,7 +2971,6 @@ body {
 	border-radius: 0.75rem;
 	background: var(--app-sheet);
 	color: var(--app-ink);
-	box-shadow: 0 8px 24px color-mix(in srgb, var(--app-ink) 12%, transparent);
 }
 .chat-toast button,
 .chat-file-preview header button {
@@ -3164,9 +3161,6 @@ body {
 	}
 	.chat-sidebar-toggle {
 		border: 0;
-	}
-	.chat-mode-switch {
-		box-shadow: 0 1px 5px color-mix(in srgb, var(--app-ink) 10%, transparent);
 	}
 	.chat-mode-switch button {
 		min-block-size: 2.375rem;
