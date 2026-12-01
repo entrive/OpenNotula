@@ -2041,8 +2041,8 @@ body {
 	color: var(--app-ink);
 	opacity: 1;
 }
-.chat-history-item:hover .chat-history-star,
-.chat-history-item:focus-within .chat-history-star {
+.chat-history-item.is-actions-active .chat-history-star {
+	display: grid;
 	opacity: 1;
 }
 .chat-history-star:hover {
@@ -2068,11 +2068,41 @@ body {
 .chat-history-more:hover {
 	background: var(--app-field);
 }
-.chat-history-item:hover .chat-history-more,
-.chat-history-item:focus-within .chat-history-more,
+.chat-history-item.is-actions-active .chat-history-more,
 .chat-history-more[aria-expanded="true"] {
 	display: grid;
 	place-items: center;
+}
+@media (hover: hover) {
+	.chat-history-item:hover .chat-history-star,
+	.chat-history-item:focus-within .chat-history-star {
+		display: grid;
+		opacity: 1;
+	}
+	.chat-history-item:hover .chat-history-more,
+	.chat-history-item:focus-within .chat-history-more {
+		display: grid;
+		place-items: center;
+	}
+}
+@media (hover: none), (max-width: 760px) {
+	.chat-history-item {
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+	.chat-history-star:not(.is-starred) {
+		display: none;
+	}
+	.chat-history-item.is-actions-active .chat-history-star {
+		display: grid;
+		opacity: 1;
+	}
+	.chat-history-item.is-actions-active .chat-history-more,
+	.chat-history-more[aria-expanded="true"] {
+		display: grid;
+		place-items: center;
+	}
 }
 .chat-history-empty {
 	margin: 5rem 0 0;
@@ -3133,13 +3163,10 @@ body {
 	.chat-history-star {
 		inline-size: 2.75rem;
 		block-size: 2.75rem;
-		opacity: 1;
 	}
 	.chat-history-more {
-		display: grid;
 		inline-size: 2.75rem;
 		block-size: 2.75rem;
-		place-items: center;
 	}
 	.chat-message-actions button,
 	.chat-user-message-actions button {

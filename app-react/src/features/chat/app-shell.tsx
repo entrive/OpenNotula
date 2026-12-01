@@ -666,6 +666,9 @@ export function AppShell() {
 	const [queueDraft, setQueueDraft] = useState("");
 	const [listening, setListening] = useState(false);
 	const [openHistoryMenu, setOpenHistoryMenu] = useState<string | null>(null);
+	const [activeActionItemId, setActiveActionItemId] = useState<string | null>(
+		null,
+	);
 	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [renameDraft, setRenameDraft] = useState("");
 	const [deleteTarget, setDeleteTarget] = useState<ChatConversation | null>(
@@ -691,6 +694,9 @@ export function AppShell() {
 	const recognitionRef = useRef<{ stop: () => void } | null>(null);
 	const touchStartX = useRef(0);
 	const historyPositions = useRef<Map<string, number> | null>(null);
+	const longPressTimer = useRef<number | null>(null);
+	const longPressStart = useRef<{ x: number; y: number } | null>(null);
+	const suppressNextClickId = useRef<string | null>(null);
 	const active = conversations.find((item) => item.id === activeId);
 	const activeThread = active ? getActiveThread(active) : [];
 	const isMessageGenerating = (message: ChatMessage) =>
@@ -824,9 +830,30 @@ export function AppShell() {
 	}, [sidebarOpen]);
 
 	useEffect(() => {
-		if (!sidebarOpen) return;
+		if (!sidebarOpen) {
+			setActiveActionItemId(null);
+			return;
+		}
 		return () => sidebarToggle.current?.focus();
 	}, [sidebarOpen]);
+
+	useEffect(() => {
+		if (!activeActionItemId) return;
+		function dismissActions(event: PointerEvent) {
+			const target = event.target as Element | null;
+			if (!target) return;
+			if (
+				target
+					.closest(".chat-history-item")
+					?.getAttribute("data-conversation-id") === activeActionItemId ||
+				target.closest(".conversation-menu")
+			)
+				return;
+			setActiveActionItemId(null);
+		}
+		document.addEventListener("pointerdown", dismissActions);
+		return () => document.removeEventListener("pointerdown", dismissActions);
+	}, [activeActionItemId]);
 
 	useEffect(() => {
 		if (!copiedMessageId) return;
@@ -836,12 +863,44 @@ export function AppShell() {
 
 	useEffect(
 		() => () => {
+			if (longPressTimer.current !== null)
+				window.clearTimeout(longPressTimer.current);
 			abort.current?.abort();
 			recognitionRef.current?.stop();
 			for (const url of fileUrls.current) URL.revokeObjectURL(url);
 		},
 		[],
 	);
+
+	function cancelLongPress() {
+		if (longPressTimer.current !== null) {
+			window.clearTimeout(longPressTimer.current);
+			longPressTimer.current = null;
+		}
+		longPressStart.current = null;
+	}
+
+	function startLongPress(
+		conversationId: string,
+		event: React.PointerEvent<HTMLLIElement>,
+	) {
+		if (event.pointerType === "mouse") return;
+		if (
+			(event.target as Element | null)?.closest(
+				"button:not(.chat-history-open)",
+			)
+		)
+			return;
+		suppressNextClickId.current = null;
+		cancelLongPress();
+		longPressStart.current = { x: event.clientX, y: event.clientY };
+		longPressTimer.current = window.setTimeout(() => {
+			longPressTimer.current = null;
+			longPressStart.current = null;
+			suppressNextClickId.current = conversationId;
+			setActiveActionItemId(conversationId);
+		}, 450);
+	}
 
 	function createChat() {
 		setActiveId("");
@@ -852,6 +911,7 @@ export function AppShell() {
 		setEditingMessageId(null);
 		setRenamingId(null);
 		setOpenHistoryMenu(null);
+		setActiveActionItemId(null);
 		input.current?.focus();
 	}
 
@@ -886,6 +946,7 @@ export function AppShell() {
 		);
 		if (renamingId === id) setRenamingId(null);
 		if (openHistoryMenu?.startsWith(`${id}:`)) setOpenHistoryMenu(null);
+		if (activeActionItemId === id) setActiveActionItemId(null);
 		if (activeId === id) {
 			setActiveId("");
 			setVisibleMessageCount(50);
@@ -1414,17 +1475,45 @@ export function AppShell() {
 				<ul
 					className="chat-history"
 					aria-label={showArchived ? "Archived conversations" : "Conversations"}
+					onScroll={() => {
+						cancelLongPress();
+						if (activeActionItemId) setActiveActionItemId(null);
+					}}
 				>
 					{visibleConversations.map((conversation) => (
 						<li
-							className={`chat-history-item${conversation.id === active?.id ? " is-selected" : ""}`}
+							className={`chat-history-item${conversation.id === active?.id ? " is-selected" : ""}${conversation.id === activeActionItemId ? " is-actions-active" : ""}`}
 							data-conversation-id={conversation.id}
 							key={conversation.id}
+							onPointerDown={(event) => startLongPress(conversation.id, event)}
+							onPointerMove={(event) => {
+								const start = longPressStart.current;
+								if (!start) return;
+								if (
+									Math.hypot(event.clientX - start.x, event.clientY - start.y) >
+									10
+								)
+									cancelLongPress();
+							}}
+							onPointerUp={cancelLongPress}
+							onPointerCancel={cancelLongPress}
+							onContextMenu={(event) => {
+								if (
+									activeActionItemId === conversation.id ||
+									suppressNextClickId.current === conversation.id
+								)
+									event.preventDefault();
+							}}
 						>
 							<button
 								type="button"
 								className="chat-history-open"
 								onClick={() => {
+									if (suppressNextClickId.current === conversation.id) {
+										suppressNextClickId.current = null;
+										return;
+									}
+									setActiveActionItemId(null);
 									setActiveId(conversation.id);
 									setVisibleMessageCount(50);
 									setAtLatest(true);
