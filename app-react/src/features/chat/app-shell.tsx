@@ -2,9 +2,11 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
-import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import AudioLines from "lucide-react-native/icons/audio-lines";
+import Check from "lucide-react-native/icons/check";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Clipboard from "lucide-react-native/icons/clipboard";
 import FileIcon from "lucide-react-native/icons/file";
 import Filter from "lucide-react-native/icons/filter";
@@ -15,21 +17,36 @@ import MessageCircle from "lucide-react-native/icons/message-circle";
 import Mic from "lucide-react-native/icons/mic";
 import MoreHorizontal from "lucide-react-native/icons/more-horizontal";
 import Paperclip from "lucide-react-native/icons/paperclip";
+import Pencil from "lucide-react-native/icons/pencil";
 import Search from "lucide-react-native/icons/search";
 import Send from "lucide-react-native/icons/send";
 import Settings from "lucide-react-native/icons/settings";
+import Share2 from "lucide-react-native/icons/share-2";
 import Shield from "lucide-react-native/icons/shield";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import SquarePen from "lucide-react-native/icons/square-pen";
 import SquareStop from "lucide-react-native/icons/square-stop";
+import Star from "lucide-react-native/icons/star";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import Unplug from "lucide-react-native/icons/unplug";
 import X from "lucide-react-native/icons/x";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AgentArt } from "../../components/agent-art";
 import { AppText } from "../../components/product";
+import { Sheet } from "../../components/sheet";
 import { localPreviewChat } from "./chat-adapter";
 import { chatCopy } from "./chat-copy";
+import {
+	appendMessage,
+	editMessage,
+	getActiveThread,
+	getConversationTitle,
+	getMessageVersion,
+	normalizeConversation,
+	switchVersion,
+} from "./chat-tree";
 import type {
 	ChatAttachment,
 	ChatConversation,
@@ -73,10 +90,12 @@ function makeConversation(): ChatConversation {
 		id: crypto.randomUUID(),
 		title: "New chat",
 		updatedAt: now,
-		pinned: false,
+		isStarred: false,
 		archived: false,
 		unread: false,
 		messages: [],
+		rootMessageIds: [],
+		activeRootId: null,
 	};
 }
 
@@ -92,11 +111,11 @@ function loadSaved(): {
 			| { conversations: ChatConversation[]; drafts?: Record<string, string> };
 		if (Array.isArray(parsed))
 			return {
-				conversations: parsed,
+				conversations: parsed.map(normalizeConversation),
 				drafts: {},
 			};
 		return {
-			conversations: parsed.conversations ?? [],
+			conversations: (parsed.conversations ?? []).map(normalizeConversation),
 			drafts: parsed.drafts ?? {},
 		};
 	} catch {
@@ -118,8 +137,421 @@ function formatTime(timestamp: number) {
 }
 
 function useLocale() {
-	const [language, setLanguage] = useState<"en" | "id">("en");
-	return { language, setLanguage };
+	const language = "en" as "en" | "id";
+	return { language };
+}
+
+function ConversationMenu({
+	conversation,
+	open,
+	placement,
+	copy,
+	children,
+	onToggle,
+	onClose,
+	onStar,
+	onRename,
+	onDelete,
+}: {
+	conversation: ChatConversation;
+	open: boolean;
+	placement: "topbar" | "sidebar";
+	copy: (typeof chatCopy)["en"] | (typeof chatCopy)["id"];
+	children: React.ReactNode;
+	onToggle: () => void;
+	onClose: () => void;
+	onStar: () => void;
+	onRename: () => void;
+	onDelete: () => void;
+}) {
+	const root = useRef<HTMLDivElement>(null);
+	const trigger = useRef<HTMLButtonElement>(null);
+	const menu = useRef<HTMLDivElement>(null);
+	const wasOpen = useRef(false);
+	const skipRestore = useRef(false);
+
+	useEffect(() => {
+		if (open)
+			menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus();
+		else if (wasOpen.current && !skipRestore.current) trigger.current?.focus();
+		wasOpen.current = open;
+		skipRestore.current = false;
+	}, [open]);
+
+	useEffect(() => {
+		if (!open) return;
+		function closeOutside(event: PointerEvent) {
+			if (!root.current?.contains(event.target as Node)) onClose();
+		}
+		document.addEventListener("pointerdown", closeOutside);
+		return () => document.removeEventListener("pointerdown", closeOutside);
+	}, [open, onClose]);
+
+	function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+		const items = Array.from(
+			event.currentTarget.querySelectorAll<HTMLElement>("[role='menuitem']"),
+		);
+		const index = items.indexOf(document.activeElement as HTMLElement);
+		if (event.key === "Escape") {
+			event.preventDefault();
+			onClose();
+		} else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			event.preventDefault();
+			items[
+				(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) %
+					items.length
+			]?.focus();
+		} else if (event.key === "Home" || event.key === "End") {
+			event.preventDefault();
+			items[event.key === "Home" ? 0 : items.length - 1]?.focus();
+		}
+	}
+
+	return (
+		<div className={`conversation-menu-anchor is-${placement}`} ref={root}>
+			<button
+				ref={trigger}
+				type="button"
+				className={
+					placement === "topbar"
+						? "conversation-title-trigger"
+						: "chat-history-more"
+				}
+				aria-label={`${placement === "topbar" ? copy.conversationActions : copy.actionsFor}: ${getConversationTitle(conversation)}`}
+				aria-haspopup="menu"
+				aria-expanded={open}
+				title={
+					placement === "topbar"
+						? getConversationTitle(conversation)
+						: undefined
+				}
+				onClick={onToggle}
+			>
+				{children}
+			</button>
+			{open && (
+				<div
+					className="conversation-menu"
+					role="menu"
+					onKeyDown={onMenuKeyDown}
+					ref={menu}
+				>
+					<button
+						role="menuitem"
+						type="button"
+						onClick={() => {
+							onStar();
+							onClose();
+						}}
+					>
+						<Star
+							size={15}
+							fill={conversation.isStarred ? "currentColor" : "none"}
+						/>
+						{conversation.isStarred ? copy.unstar : copy.star}
+					</button>
+					<button
+						role="menuitem"
+						type="button"
+						onClick={() => {
+							skipRestore.current = true;
+							onRename();
+							onClose();
+						}}
+					>
+						<Pencil size={15} />
+						{copy.rename}
+					</button>
+					<hr className="conversation-menu-separator" />
+					<button
+						className="is-destructive"
+						role="menuitem"
+						type="button"
+						onClick={() => {
+							onDelete();
+							onClose();
+						}}
+					>
+						<Trash2 size={15} />
+						{copy.delete}
+					</button>
+				</div>
+			)}
+		</div>
+	);
+}
+
+function MessageEditor({
+	value,
+	original,
+	copy,
+	busy,
+	onChange,
+	onCancel,
+	onSave,
+}: {
+	value: string;
+	original: string;
+	copy: (typeof chatCopy)["en"] | (typeof chatCopy)["id"];
+	busy: boolean;
+	onChange: (value: string) => void;
+	onCancel: () => void;
+	onSave: () => void;
+}) {
+	const field = useRef<HTMLTextAreaElement>(null);
+	useEffect(() => {
+		const element = field.current;
+		if (!element) return;
+		element.focus();
+		element.setSelectionRange(element.value.length, element.value.length);
+		element.style.height = "auto";
+		element.style.height = `${Math.min(element.scrollHeight, 220)}px`;
+	}, []);
+	return (
+		<div className="chat-message-editor">
+			<textarea
+				ref={field}
+				value={value}
+				aria-label={copy.edit}
+				onChange={(event) => {
+					onChange(event.target.value);
+					event.currentTarget.style.height = "auto";
+					event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 220)}px`;
+				}}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") onCancel();
+					if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+						onSave();
+				}}
+			/>
+			<div>
+				<button type="button" onClick={onCancel}>
+					{copy.cancel}
+				</button>
+				<button
+					type="button"
+					disabled={busy || !value.trim() || value.trim() === original}
+					onClick={onSave}
+				>
+					{copy.save}
+				</button>
+			</div>
+		</div>
+	);
+}
+
+function VersionSwitcher({
+	version,
+	copy,
+	onSwitch,
+}: {
+	version: { index: number; count: number };
+	copy: (typeof chatCopy)["en"] | (typeof chatCopy)["id"];
+	onSwitch: (direction: -1 | 1) => void;
+}) {
+	if (version.count < 2) return null;
+	return (
+		<div className="chat-version-switcher">
+			<button
+				type="button"
+				aria-label={copy.previousVersion}
+				title={copy.previousVersion}
+				disabled={version.index === 0}
+				onClick={() => onSwitch(-1)}
+			>
+				<ChevronLeft size={15} />
+			</button>
+			<span aria-live="polite">
+				{version.index + 1}/{version.count}
+			</span>
+			<button
+				type="button"
+				aria-label={copy.nextVersion}
+				title={copy.nextVersion}
+				disabled={version.index === version.count - 1}
+				onClick={() => onSwitch(1)}
+			>
+				<ChevronRight size={15} />
+			</button>
+		</div>
+	);
+}
+
+function UserMessageActions({
+	copy,
+	version,
+	busy,
+	copied,
+	onSwitch,
+	onEdit,
+	onCopy,
+}: {
+	copy: (typeof chatCopy)["en"] | (typeof chatCopy)["id"];
+	version: { index: number; count: number };
+	busy: boolean;
+	copied: boolean;
+	onSwitch: (direction: -1 | 1) => void;
+	onEdit: () => void;
+	onCopy: () => void;
+}) {
+	return (
+		<div className="chat-user-message-actions">
+			<VersionSwitcher version={version} copy={copy} onSwitch={onSwitch} />
+			<button
+				type="button"
+				aria-label={copy.edit}
+				title={copy.edit}
+				disabled={busy}
+				onClick={onEdit}
+			>
+				<Pencil size={15} />
+			</button>
+			<button
+				type="button"
+				aria-label={copied ? copy.copied : copy.copy}
+				title={copied ? copy.copied : copy.copy}
+				onClick={onCopy}
+			>
+				{copied ? <Check size={15} /> : <Clipboard size={15} />}
+			</button>
+			<span className="sr-only" role="status" aria-live="polite">
+				{copied ? copy.copied : ""}
+			</span>
+		</div>
+	);
+}
+
+function ChatMessageActions({
+	message,
+	copy,
+	copied,
+	onCopy,
+	onReact,
+	onShare,
+}: {
+	message: ChatMessage;
+	copy: (typeof chatCopy)["en"] | (typeof chatCopy)["id"];
+	copied: boolean;
+	onCopy: () => void;
+	onReact: (reaction: "like" | "dislike") => void;
+	onShare: () => void;
+}) {
+	return (
+		<div className="chat-message-actions">
+			<button
+				type="button"
+				aria-label={copied ? copy.copied : copy.copy}
+				title={copied ? copy.copied : copy.copy}
+				onClick={onCopy}
+			>
+				{copied ? <Check size={15} /> : <Clipboard size={15} />}
+			</button>
+			<button
+				type="button"
+				aria-label={copy.like}
+				title={copy.like}
+				aria-pressed={message.reaction === "like"}
+				className={message.reaction === "like" ? "is-active" : ""}
+				onClick={() => onReact("like")}
+			>
+				<ThumbsUp size={15} />
+			</button>
+			<button
+				type="button"
+				aria-label={copy.dislike}
+				title={copy.dislike}
+				aria-pressed={message.reaction === "dislike"}
+				className={message.reaction === "dislike" ? "is-active" : ""}
+				onClick={() => onReact("dislike")}
+			>
+				<ThumbsDown size={15} />
+			</button>
+			<button
+				type="button"
+				aria-label={copy.share}
+				title={copy.share}
+				onClick={onShare}
+			>
+				<Share2 size={15} />
+			</button>
+			<span className="sr-only" role="status" aria-live="polite">
+				{copied ? copy.copied : ""}
+			</span>
+		</div>
+	);
+}
+
+function ConversationTitle({
+	conversation,
+	copy,
+	renaming,
+	renameDraft,
+	inputRef,
+	menuOpen,
+	onRenameChange,
+	onRenameKeyDown,
+	onRenameSave,
+	onMenuToggle,
+	onMenuClose,
+	onStar,
+	onRename,
+	onDelete,
+}: {
+	conversation: ChatConversation;
+	copy: (typeof chatCopy)["en"] | (typeof chatCopy)["id"];
+	renaming: boolean;
+	renameDraft: string;
+	inputRef: React.RefObject<HTMLInputElement | null>;
+	menuOpen: boolean;
+	onRenameChange: (value: string) => void;
+	onRenameKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void;
+	onRenameSave: () => void;
+	onMenuToggle: () => void;
+	onMenuClose: () => void;
+	onStar: () => void;
+	onRename: () => void;
+	onDelete: () => void;
+}) {
+	return (
+		<div className="chat-conversation-title">
+			{renaming ? (
+				<div className="conversation-rename-field">
+					<input
+						ref={inputRef}
+						aria-label={copy.renameConversation}
+						value={renameDraft}
+						onChange={(event) => onRenameChange(event.target.value)}
+						onKeyDown={onRenameKeyDown}
+					/>
+					<button type="button" aria-label={copy.save} onClick={onRenameSave}>
+						<Check size={16} />
+					</button>
+				</div>
+			) : (
+				<>
+					<span
+						className="conversation-title-label"
+						title={getConversationTitle(conversation)}
+					>
+						{getConversationTitle(conversation)}
+					</span>
+					<ConversationMenu
+						conversation={conversation}
+						placement="topbar"
+						copy={copy}
+						open={menuOpen}
+						onToggle={onMenuToggle}
+						onClose={onMenuClose}
+						onStar={onStar}
+						onRename={onRename}
+						onDelete={onDelete}
+					>
+						<ChevronDown size={15} className="conversation-title-chevron" />
+					</ConversationMenu>
+				</>
+			)}
+		</div>
+	);
 }
 
 function useAccountName() {
@@ -142,7 +574,17 @@ export function AppShell() {
 	const [conversations, setConversations] = useState<ChatConversation[]>(
 		saved.conversations,
 	);
-	const [activeId, setActiveId] = useState(saved.conversations[0]?.id ?? "");
+	const [activeId, setActiveId] = useState(() => {
+		const sharedId =
+			typeof window === "undefined"
+				? null
+				: new URLSearchParams(window.location.search).get("conversation");
+		return saved.conversations.some(
+			(conversation) => conversation.id === sharedId,
+		)
+			? (sharedId ?? "")
+			: (saved.conversations[0]?.id ?? "");
+	});
 	const [drafts, setDrafts] = useState<Record<string, string>>(saved.drafts);
 	const [files, setFiles] = useState<ChatAttachment[]>([]);
 	const [query, setQuery] = useState("");
@@ -151,7 +593,6 @@ export function AppShell() {
 	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 	const [isMobileLayout, setIsMobileLayout] = useState(false);
 	const [mode, setMode] = useState<"chat" | "meet">("chat");
-	const [busy, setBusy] = useState(false);
 	const [atLatest, setAtLatest] = useState(true);
 	const [visibleMessageCount, setVisibleMessageCount] = useState(50);
 	const [notice, setNotice] = useState("");
@@ -161,12 +602,21 @@ export function AppShell() {
 	const [queueDraft, setQueueDraft] = useState("");
 	const [listening, setListening] = useState(false);
 	const [openHistoryMenu, setOpenHistoryMenu] = useState<string | null>(null);
+	const [renamingId, setRenamingId] = useState<string | null>(null);
+	const [renameDraft, setRenameDraft] = useState("");
+	const [deleteTarget, setDeleteTarget] = useState<ChatConversation | null>(
+		null,
+	);
+	const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+	const [editingText, setEditingText] = useState("");
+	const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
 	const [previewAttachment, setPreviewAttachment] =
 		useState<ChatAttachment | null>(null);
-	const { language, setLanguage } = useLocale();
+	const { language } = useLocale();
 	const copy = chatCopy[language];
 	const accountName = useAccountName();
 	const input = useRef<HTMLTextAreaElement>(null);
+	const renameInput = useRef<HTMLInputElement>(null);
 	const filePicker = useRef<HTMLInputElement>(null);
 	const list = useRef<LegendListRef>(null);
 	const previewDialog = useRef<HTMLElement>(null);
@@ -176,8 +626,21 @@ export function AppShell() {
 	const fileUrls = useRef(new Set<string>());
 	const recognitionRef = useRef<{ stop: () => void } | null>(null);
 	const touchStartX = useRef(0);
+	const historyPositions = useRef<Map<string, number> | null>(null);
 	const active =
 		conversations.find((item) => item.id === activeId) ?? conversations[0];
+	const activeThread = active ? getActiveThread(active) : [];
+	const isMessageGenerating = (message: ChatMessage) =>
+		activeThread[activeThread.findIndex((item) => item.id === message.id) + 1]
+			?.status === "pending";
+	const isGenerating = conversations.some((conversation) =>
+		getActiveThread(conversation).some(
+			(message) => message.role === "assistant" && message.status === "pending",
+		),
+	);
+	const isGeneratingActive = activeThread.some(
+		(message) => message.role === "assistant" && message.status === "pending",
+	);
 	const draft = drafts[active?.id ?? "new"] ?? "";
 	const visibleConversations = useMemo(
 		() =>
@@ -186,17 +649,42 @@ export function AppShell() {
 				.filter(
 					(item) =>
 						!query ||
-						item.title.toLowerCase().includes(query.toLowerCase()) ||
-						item.messages.some((message) =>
+						getConversationTitle(item)
+							.toLowerCase()
+							.includes(query.toLowerCase()) ||
+						getActiveThread(item).some((message) =>
 							message.text.toLowerCase().includes(query.toLowerCase()),
 						),
 				)
 				.sort(
 					(a, b) =>
-						Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt,
+						Number(b.isStarred) - Number(a.isStarred) ||
+						b.updatedAt - a.updatedAt,
 				),
 		[conversations, query, showArchived],
 	);
+
+	useLayoutEffect(() => {
+		const before = historyPositions.current;
+		if (!before) return;
+		historyPositions.current = null;
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		for (const row of document.querySelectorAll<HTMLElement>(
+			".chat-history-item",
+		)) {
+			const previousTop = before.get(row.dataset.conversationId ?? "");
+			if (previousTop === undefined) continue;
+			const offset = previousTop - row.getBoundingClientRect().top;
+			if (!offset) continue;
+			row.animate(
+				[
+					{ transform: `translateY(${offset}px)`, opacity: 0.72 },
+					{ transform: "translateY(0)", opacity: 1 },
+				],
+				{ duration: 200, easing: "ease-out" },
+			);
+		}
+	});
 
 	useEffect(() => {
 		const storedConversations = conversations.map((conversation) => ({
@@ -274,12 +762,14 @@ export function AppShell() {
 
 	useEffect(() => {
 		if (!sidebarOpen) return;
-		const search = document.querySelector<HTMLInputElement>(
-			".chat-sidebar input",
-		);
-		search?.focus();
 		return () => sidebarToggle.current?.focus();
 	}, [sidebarOpen]);
+
+	useEffect(() => {
+		if (!copiedMessageId) return;
+		const timeout = window.setTimeout(() => setCopiedMessageId(null), 2_000);
+		return () => window.clearTimeout(timeout);
+	}, [copiedMessageId]);
 
 	useEffect(
 		() => () => {
@@ -302,6 +792,7 @@ export function AppShell() {
 	}
 
 	function deleteConversation(id: string) {
+		// TODO: connect to backend.
 		const removed = conversations.find((item) => item.id === id);
 		for (const message of removed?.messages ?? []) {
 			for (const file of message.attachments) {
@@ -312,14 +803,10 @@ export function AppShell() {
 			}
 		}
 		const remaining = conversations.filter((item) => item.id !== id);
-		if (remaining.length) {
-			setConversations(remaining);
-			if (activeId === id) setActiveId(remaining[0].id);
-		} else {
-			const fresh = makeConversation();
-			setConversations([fresh]);
-			setActiveId(fresh.id);
-		}
+		const fresh = makeConversation();
+		setConversations([fresh, ...remaining]);
+		setActiveId(fresh.id);
+		setDeleteTarget(null);
 	}
 
 	function removeFile(id: string) {
@@ -364,7 +851,76 @@ export function AppShell() {
 		setFiles((current) => [...current, ...added]);
 	}
 
-	async function sendMessage(text = draft, attachments = files) {
+	function updateMessage(
+		conversationId: string,
+		messageId: string,
+		update: (message: ChatMessage) => ChatMessage,
+	) {
+		setConversations((current) =>
+			current.map((item) =>
+				item.id !== conversationId
+					? item
+					: {
+							...item,
+							messages: item.messages.map((message) =>
+								message.id === messageId ? update(message) : message,
+							),
+						},
+			),
+		);
+	}
+
+	async function streamPreviewResponse(
+		conversationId: string,
+		userMessage: ChatMessage,
+		reply: ChatMessage,
+	) {
+		const controller = new AbortController();
+		abort.current = controller;
+		try {
+			for await (const event of localPreviewChat.stream(
+				{
+					conversationId,
+					messageId: userMessage.id,
+					text: userMessage.text,
+					attachments: userMessage.attachments.map(({ name, type, size }) => ({
+						name,
+						type,
+						size,
+					})),
+				},
+				controller.signal,
+			)) {
+				if (event.type === "delta")
+					updateMessage(conversationId, reply.id, (message) => ({
+						...message,
+						text: message.text + event.text,
+					}));
+				else if (event.type === "error") throw new Error(event.message);
+			}
+			updateMessage(conversationId, reply.id, (message) => ({
+				...message,
+				status: "sent",
+			}));
+		} catch (error) {
+			if (error instanceof DOMException && error.name === "AbortError")
+				updateMessage(conversationId, reply.id, (message) => ({
+					...message,
+					status: "cancelled",
+					text: message.text || "Response stopped.",
+				}));
+			else
+				updateMessage(conversationId, reply.id, (message) => ({
+					...message,
+					status: "failed",
+					text: "Preview response failed. Retry to try again.",
+				}));
+		} finally {
+			abort.current = null;
+		}
+	}
+
+	function sendMessage(text = draft, attachments = files) {
 		const clean = text.trim();
 		if (!clean && !attachments.length) return;
 		const conversation = active ?? makeConversation();
@@ -380,7 +936,7 @@ export function AppShell() {
 			createdAt: now,
 			attachments,
 		};
-		if (busy) {
+		if (isGenerating) {
 			setQueued((current) => [...current, queuedMessage]);
 			setShowQueue(true);
 			setDrafts((current) => ({ ...current, [conversation.id]: "" }));
@@ -394,6 +950,9 @@ export function AppShell() {
 			createdAt: now,
 			status: "sent",
 			attachments,
+			parentId: null,
+			children: [],
+			activeChildId: null,
 		};
 		const reply: ChatMessage = {
 			id: crypto.randomUUID(),
@@ -402,117 +961,123 @@ export function AppShell() {
 			createdAt: now + 1,
 			status: "pending",
 			attachments: [],
+			parentId: null,
+			children: [],
+			activeChildId: null,
 		};
 		setConversations((current) =>
 			current.map((item) =>
 				item.id !== conversation.id
 					? item
-					: {
-							...item,
-							title: item.messages.length
-								? item.title
-								: clean.slice(0, 48) || attachments[0]?.name || "Attachment",
-							updatedAt: now,
-							messages: [...item.messages, userMessage, reply],
-						},
+					: appendMessage(
+							appendMessage(
+								{
+									...item,
+									updatedAt: now,
+								},
+								userMessage,
+							),
+							reply,
+						),
 			),
 		);
 		setDrafts((current) => ({ ...current, [conversation.id]: "" }));
 		setFiles([]);
-		setBusy(true);
-		const controller = new AbortController();
-		abort.current = controller;
-		try {
-			for await (const event of localPreviewChat.stream(
-				{
-					conversationId: conversation.id,
-					messageId: userMessage.id,
-					text: clean,
-					attachments: attachments.map(({ name, type, size }) => ({
-						name,
-						type,
-						size,
-					})),
-				},
-				controller.signal,
-			)) {
-				if (event.type === "delta") {
-					setConversations((current) =>
-						current.map((item) =>
-							item.id !== conversation.id
-								? item
-								: {
-										...item,
-										messages: item.messages.map((message) =>
-											message.id === reply.id
-												? { ...message, text: message.text + event.text }
-												: message,
-										),
-									},
-						),
-					);
-				} else if (event.type === "error") {
-					throw new Error(event.message);
-				}
-			}
+		void streamPreviewResponse(conversation.id, userMessage, reply);
+	}
+
+	function toggleStar(conversationId: string) {
+		// TODO: connect to backend.
+		historyPositions.current = new Map(
+			Array.from(
+				document.querySelectorAll<HTMLElement>(".chat-history-item"),
+				(row) => [
+					row.dataset.conversationId ?? "",
+					row.getBoundingClientRect().top,
+				],
+			),
+		);
+		setConversations((current) =>
+			current.map((conversation) =>
+				conversation.id === conversationId
+					? { ...conversation, isStarred: !conversation.isStarred }
+					: conversation,
+			),
+		);
+	}
+
+	function beginRename(conversation: ChatConversation) {
+		setActiveId(conversation.id);
+		setRenamingId(conversation.id);
+		setRenameDraft(getConversationTitle(conversation));
+		requestAnimationFrame(() => renameInput.current?.focus());
+	}
+
+	function finishRename(commit: boolean) {
+		if (commit && renameDraft.trim())
 			setConversations((current) =>
-				current.map((item) =>
-					item.id !== conversation.id
-						? item
-						: {
-								...item,
-								messages: item.messages.map((message) =>
-									message.id === reply.id
-										? { ...message, status: "sent" }
-										: message,
-								),
-							},
+				current.map((conversation) =>
+					conversation.id === renamingId
+						? {
+								...conversation,
+								title: renameDraft.trim(),
+								titleIsCustom: true,
+							}
+						: conversation,
 				),
 			);
-		} catch (error) {
-			if (error instanceof DOMException && error.name === "AbortError") {
-				setConversations((current) =>
-					current.map((item) =>
-						item.id !== conversation.id
-							? item
-							: {
-									...item,
-									messages: item.messages.map((message) =>
-										message.id === reply.id
-											? {
-													...message,
-													status: "cancelled",
-													text: message.text || "Response stopped.",
-												}
-											: message,
-									),
-								},
-					),
-				);
-			} else {
-				setConversations((current) =>
-					current.map((item) =>
-						item.id !== conversation.id
-							? item
-							: {
-									...item,
-									messages: item.messages.map((message) =>
-										message.id === reply.id
-											? {
-													...message,
-													status: "failed",
-													text: "Preview response failed. Retry to try again.",
-												}
-											: message,
-									),
-								},
-					),
-				);
-			}
-		} finally {
-			setBusy(false);
-			abort.current = null;
-		}
+		setRenamingId(null);
+	}
+
+	function saveEditedMessage(
+		conversation: ChatConversation,
+		message: ChatMessage,
+	) {
+		// TODO: connect to backend.
+		const clean = editingText.trim();
+		if (!clean || clean === message.text || isGeneratingActive) return;
+		const wasTitleMessage =
+			activeThread.find((item) => item.role === "user")?.id === message.id;
+		const branch = editMessage(conversation, message.id, clean);
+		const edited = getActiveThread(branch).at(-1);
+		if (!edited) return;
+		const reply: ChatMessage = {
+			id: crypto.randomUUID(),
+			role: "assistant",
+			text: "",
+			createdAt: Date.now(),
+			status: "pending",
+			attachments: [],
+			parentId: edited.id,
+			children: [],
+			activeChildId: null,
+		};
+		let next = appendMessage(branch, reply);
+		if (wasTitleMessage && !conversation.titleIsCustom)
+			next = { ...next, title: clean.slice(0, 48) };
+		setConversations((current) =>
+			current.map((item) => (item.id === conversation.id ? next : item)),
+		);
+		setEditingMessageId(null);
+		setEditingText("");
+		void streamPreviewResponse(conversation.id, edited, reply);
+		requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+	}
+
+	function changeVersion(
+		conversation: ChatConversation,
+		message: ChatMessage,
+		direction: -1 | 1,
+	) {
+		setConversations((current) =>
+			current.map((item) => {
+				if (item.id !== conversation.id) return item;
+				const switched = switchVersion(item, message.id, direction);
+				return switched.titleIsCustom
+					? switched
+					: { ...switched, title: getConversationTitle(switched) };
+			}),
+		);
 	}
 
 	function toggleListening() {
@@ -571,16 +1136,62 @@ export function AppShell() {
 
 	function retryMessage(message: ChatMessage) {
 		const previous =
-			active.messages[
-				active.messages.findIndex((item) => item.id === message.id) - 1
+			activeThread[
+				activeThread.findIndex((item) => item.id === message.id) - 1
 			];
 		if (previous?.role === "user")
 			void sendMessage(previous.text, previous.attachments);
 	}
 
-	function copyText(text: string) {
-		void navigator.clipboard?.writeText(text);
-		setNotice("Copied to clipboard.");
+	async function writeClipboard(text: string) {
+		if (navigator.clipboard?.writeText) {
+			await navigator.clipboard.writeText(text);
+			return;
+		}
+		const field = document.createElement("textarea");
+		field.value = text;
+		field.setAttribute("readonly", "");
+		field.style.position = "fixed";
+		field.style.opacity = "0";
+		document.body.append(field);
+		field.select();
+		const copied = document.execCommand("copy");
+		field.remove();
+		if (!copied) throw new Error("Clipboard unavailable");
+	}
+
+	async function copyText(text: string, messageId?: string) {
+		try {
+			await writeClipboard(text);
+			if (messageId) setCopiedMessageId(messageId);
+			else setNotice(copy.copied);
+		} catch {
+			setNotice(copy.clipboardError);
+		}
+	}
+
+	async function shareConversation(conversation: ChatConversation) {
+		// TODO: connect to backend for a canonical share URL.
+		const url = `${location.origin}/app?conversation=${encodeURIComponent(conversation.id)}`;
+		if (navigator.share) {
+			try {
+				await navigator.share({
+					title: getConversationTitle(conversation),
+					url,
+				});
+				setNotice(copy.shared);
+				return;
+			} catch (error) {
+				if (error instanceof DOMException && error.name === "AbortError")
+					return;
+			}
+		}
+		try {
+			await writeClipboard(url);
+			setNotice(copy.shareCopied);
+		} catch {
+			setNotice(copy.clipboardError);
+		}
 	}
 
 	function moveQueuedMessage(id: string, direction: -1 | 1) {
@@ -708,6 +1319,7 @@ export function AppShell() {
 					{visibleConversations.map((conversation) => (
 						<li
 							className={`chat-history-item${conversation.id === active?.id ? " is-selected" : ""}`}
+							data-conversation-id={conversation.id}
 							key={conversation.id}
 						>
 							<button
@@ -719,9 +1331,9 @@ export function AppShell() {
 									setAtLatest(true);
 									setSidebarOpen(false);
 								}}
-								title={conversation.title}
+								title={getConversationTitle(conversation)}
 							>
-								<span>{conversation.title}</span>
+								<span>{getConversationTitle(conversation)}</span>
 								{conversation.unread && (
 									<span
 										className="chat-unread-dot"
@@ -732,62 +1344,35 @@ export function AppShell() {
 							</button>
 							<button
 								type="button"
-								className="chat-history-more"
-								aria-label={`Actions for ${conversation.title}`}
-								onClick={() => {
+								className={`chat-history-star${conversation.isStarred ? " is-starred" : ""}`}
+								aria-label={`${conversation.isStarred ? copy.unstar : copy.star}: ${getConversationTitle(conversation)}`}
+								title={conversation.isStarred ? copy.unstar : copy.star}
+								onClick={() => toggleStar(conversation.id)}
+							>
+								<Star
+									size={15}
+									fill={conversation.isStarred ? "currentColor" : "none"}
+								/>
+							</button>
+							<ConversationMenu
+								conversation={conversation}
+								placement="sidebar"
+								copy={copy}
+								open={openHistoryMenu === `${conversation.id}:sidebar`}
+								onToggle={() =>
 									setOpenHistoryMenu((current) =>
-										current === conversation.id ? null : conversation.id,
-									);
-								}}
+										current === `${conversation.id}:sidebar`
+											? null
+											: `${conversation.id}:sidebar`,
+									)
+								}
+								onClose={() => setOpenHistoryMenu(null)}
+								onStar={() => toggleStar(conversation.id)}
+								onRename={() => beginRename(conversation)}
+								onDelete={() => setDeleteTarget(conversation)}
 							>
 								<MoreHorizontal size={16} />
-							</button>
-							{openHistoryMenu === conversation.id && (
-								<menu
-									className="chat-history-menu"
-									aria-label={`Actions for ${conversation.title}`}
-								>
-									<button
-										type="button"
-										onClick={() => {
-											setConversations((all) =>
-												all.map((item) =>
-													item.id === conversation.id
-														? { ...item, pinned: !item.pinned }
-														: item,
-												),
-											);
-											setOpenHistoryMenu(null);
-										}}
-									>
-										{conversation.pinned ? "Unpin" : "Pin"}
-									</button>
-									<button
-										type="button"
-										onClick={() => {
-											setConversations((all) =>
-												all.map((item) =>
-													item.id === conversation.id
-														? { ...item, archived: !item.archived }
-														: item,
-												),
-											);
-											setOpenHistoryMenu(null);
-										}}
-									>
-										{conversation.archived ? "Restore" : "Archive"}
-									</button>
-									<button
-										type="button"
-										onClick={() => {
-											deleteConversation(conversation.id);
-											setOpenHistoryMenu(null);
-										}}
-									>
-										Delete
-									</button>
-								</menu>
-							)}
+							</ConversationMenu>
 						</li>
 					))}
 					{!visibleConversations.length && (
@@ -818,24 +1403,53 @@ export function AppShell() {
 			</aside>
 			<main className="chat-main">
 				<header className="chat-topbar">
-					<button
-						type="button"
-						className="chat-icon-button chat-sidebar-toggle"
-						aria-label={
-							isMobileLayout || sidebarCollapsed
-								? "Open navigation"
-								: "Collapse navigation"
-						}
-						aria-expanded={isMobileLayout ? sidebarOpen : !sidebarCollapsed}
-						ref={sidebarToggle}
-						onClick={() =>
-							isMobileLayout
-								? setSidebarOpen(true)
-								: setSidebarCollapsed((collapsed) => !collapsed)
-						}
-					>
-						<Menu size={20} />
-					</button>
+					<div className="chat-topbar-start">
+						<button
+							type="button"
+							className="chat-icon-button chat-sidebar-toggle"
+							aria-label={
+								isMobileLayout || sidebarCollapsed
+									? "Open navigation"
+									: "Collapse navigation"
+							}
+							aria-expanded={isMobileLayout ? sidebarOpen : !sidebarCollapsed}
+							ref={sidebarToggle}
+							onClick={() =>
+								isMobileLayout
+									? setSidebarOpen(true)
+									: setSidebarCollapsed((collapsed) => !collapsed)
+							}
+						>
+							<Menu size={20} />
+						</button>
+						{active && activeThread.length > 0 && (
+							<ConversationTitle
+								conversation={active}
+								copy={copy}
+								renaming={renamingId === active.id}
+								renameDraft={renameDraft}
+								inputRef={renameInput}
+								menuOpen={openHistoryMenu === `${active.id}:topbar`}
+								onRenameChange={setRenameDraft}
+								onRenameKeyDown={(event) => {
+									if (event.key === "Enter") finishRename(true);
+									if (event.key === "Escape") finishRename(false);
+								}}
+								onRenameSave={() => finishRename(true)}
+								onMenuToggle={() =>
+									setOpenHistoryMenu((current) =>
+										current === `${active.id}:topbar`
+											? null
+											: `${active.id}:topbar`,
+									)
+								}
+								onMenuClose={() => setOpenHistoryMenu(null)}
+								onStar={() => toggleStar(active.id)}
+								onRename={() => beginRename(active)}
+								onDelete={() => setDeleteTarget(active)}
+							/>
+						)}
+					</div>
 					<div
 						className="chat-mode-switch"
 						role="tablist"
@@ -863,14 +1477,6 @@ export function AppShell() {
 						</button>
 					</div>
 					<div className="chat-topbar-end">
-						<button
-							type="button"
-							className="chat-language-toggle"
-							aria-label="Change language"
-							onClick={() => setLanguage(language === "en" ? "id" : "en")}
-						>
-							{language.toUpperCase()}
-						</button>
 						<button
 							type="button"
 							className="chat-user-avatar"
@@ -902,7 +1508,7 @@ export function AppShell() {
 					</section>
 				) : (
 					<>
-						{!active || active.messages.length === 0 ? (
+						{!active || activeThread.length === 0 ? (
 							<section className="chat-empty-state">
 								<div className="chat-empty-agent">
 									<AgentArt />
@@ -934,7 +1540,7 @@ export function AppShell() {
 						) : (
 							<section className="chat-conversation" aria-label="Conversation">
 								<div className="chat-message-list">
-									{(active?.messages.length ?? 0) > visibleMessageCount && (
+									{activeThread.length > visibleMessageCount && (
 										<button
 											type="button"
 											className="chat-load-older"
@@ -947,7 +1553,8 @@ export function AppShell() {
 									)}
 									<LegendList
 										ref={list}
-										data={(active?.messages ?? []).slice(-visibleMessageCount)}
+										data={activeThread.slice(-visibleMessageCount)}
+										extraData={`${isGeneratingActive}:${editingMessageId}:${editingText}:${copiedMessageId}:${language}`}
 										keyExtractor={(item: ChatMessage) => item.id}
 										estimatedItemSize={96}
 										style={{ flex: 1, minHeight: 0 }}
@@ -976,34 +1583,55 @@ export function AppShell() {
 													</div>
 												)}
 												<div className="chat-message-body">
-													<div className="chat-message-meta">
-														<span>
-															{item.role === "user"
-																? "You"
-																: "Meeting Agent preview"}
-														</span>
-														<time>{formatTime(item.createdAt)}</time>
-													</div>
-													{item.text &&
-														(item.role === "assistant" ? (
-															<MessageMarkdown text={item.text} />
-														) : (
-															<p>{item.text}</p>
-														))}
-													{!!item.attachments.length && (
-														<div className="chat-message-files">
-															{item.attachments.map((file) => (
-																<button
-																	type="button"
-																	key={file.id}
-																	onClick={() => openAttachmentPreview(file)}
-																>
-																	<FileIcon size={17} />
-																	<span>{file.name}</span>
-																</button>
-															))}
+													<div
+														className={
+															item.role === "user"
+																? "chat-user-bubble"
+																: undefined
+														}
+													>
+														<div className="chat-message-meta">
+															<span>
+																{item.role === "user"
+																	? "You"
+																	: "Meeting Agent preview"}
+															</span>
+															<time>{formatTime(item.createdAt)}</time>
 														</div>
-													)}
+														{item.role === "user" &&
+														editingMessageId === item.id ? (
+															<MessageEditor
+																value={editingText}
+																original={item.text}
+																copy={copy}
+																busy={isMessageGenerating(item)}
+																onChange={setEditingText}
+																onCancel={() => setEditingMessageId(null)}
+																onSave={() => saveEditedMessage(active, item)}
+															/>
+														) : (
+															item.text &&
+															(item.role === "assistant" ? (
+																<MessageMarkdown text={item.text} />
+															) : (
+																<p>{item.text}</p>
+															))
+														)}
+														{!!item.attachments.length && (
+															<div className="chat-message-files">
+																{item.attachments.map((file) => (
+																	<button
+																		type="button"
+																		key={file.id}
+																		onClick={() => openAttachmentPreview(file)}
+																	>
+																		<FileIcon size={17} />
+																		<span>{file.name}</span>
+																	</button>
+																))}
+															</div>
+														)}
+													</div>
 													{item.status === "pending" && (
 														<span className="chat-streaming" role="status">
 															Preparing local preview…
@@ -1018,23 +1646,53 @@ export function AppShell() {
 															Retry
 														</button>
 													)}
-													{item.role !== "user" && item.status === "sent" && (
-														<div className="chat-message-actions">
-															<button
-																type="button"
-																aria-label="Copy message"
-																onClick={() => copyText(item.text)}
-															>
-																<Clipboard size={15} />
-															</button>
-															<button
-																type="button"
-																aria-label="Retry response"
-																onClick={() => retryMessage(item)}
-															>
-																<ArrowUpRight size={15} />
-															</button>
-														</div>
+													{item.role === "assistant" &&
+														item.status === "sent" && (
+															<ChatMessageActions
+																message={item}
+																copy={copy}
+																copied={copiedMessageId === item.id}
+																onCopy={() => void copyText(item.text, item.id)}
+																onReact={(reaction) =>
+																	updateMessage(
+																		active.id,
+																		item.id,
+																		(message) => ({
+																			...message,
+																			reaction:
+																				message.reaction === reaction
+																					? null
+																					: reaction,
+																		}),
+																	)
+																}
+																onShare={() => void shareConversation(active)}
+															/>
+														)}
+													{item.role === "user" &&
+														item.status === "sent" &&
+														editingMessageId !== item.id && (
+															<UserMessageActions
+																copy={copy}
+																version={getMessageVersion(active, item.id)}
+																busy={isMessageGenerating(item)}
+																copied={copiedMessageId === item.id}
+																onSwitch={(direction) =>
+																	changeVersion(active, item, direction)
+																}
+																onEdit={() => {
+																	setEditingMessageId(item.id);
+																	setEditingText(item.text);
+																}}
+																onCopy={() => void copyText(item.text, item.id)}
+															/>
+														)}
+													{item.role === "assistant" && (
+														<span className="sr-only" aria-live="polite">
+															{item.status === "pending"
+																? "Generating preview response"
+																: ""}
+														</span>
 													)}
 												</div>
 											</article>
@@ -1122,7 +1780,7 @@ export function AppShell() {
 													)}
 													<button
 														type="button"
-														disabled={busy}
+														disabled={isGenerating}
 														onClick={() => {
 															void sendMessage(item.text, item.attachments);
 															setQueued((current) =>
@@ -1267,7 +1925,7 @@ export function AppShell() {
 										<span className="chat-preview-label">
 											{copy.localPreview}
 										</span>
-										{busy ? (
+										{isGeneratingActive ? (
 											<button
 												type="button"
 												className="chat-send-button"
@@ -1366,6 +2024,33 @@ export function AppShell() {
 						)}
 					</section>
 				</div>
+			)}
+			{deleteTarget && (
+				<Sheet
+					title={copy.deleteConversation}
+					titleId="chat-delete-title"
+					onDismiss={() => setDeleteTarget(null)}
+				>
+					<section
+						className="chat-delete-content"
+						aria-labelledby="chat-delete-title"
+					>
+						<h2 id="chat-delete-title">{copy.deleteConversation}</h2>
+						<p>{copy.deleteConfirmation}</p>
+						<div>
+							<button type="button" onClick={() => setDeleteTarget(null)}>
+								{copy.cancel}
+							</button>
+							<button
+								type="button"
+								className="is-destructive"
+								onClick={() => deleteConversation(deleteTarget.id)}
+							>
+								{copy.deleteConfirm}
+							</button>
+						</div>
+					</section>
+				</Sheet>
 			)}
 		</div>
 	);

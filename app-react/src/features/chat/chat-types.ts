@@ -14,16 +14,23 @@ export type ChatMessage = {
 	createdAt: number;
 	status: "sent" | "pending" | "failed" | "cancelled";
 	attachments: ChatAttachment[];
+	parentId: string | null;
+	children: string[];
+	activeChildId: string | null;
+	reaction?: "like" | "dislike" | null;
 };
 
 export type ChatConversation = {
 	id: string;
 	title: string;
 	updatedAt: number;
-	pinned: boolean;
+	isStarred: boolean;
+	titleIsCustom?: boolean;
 	archived: boolean;
 	unread: boolean;
 	messages: ChatMessage[];
+	rootMessageIds: string[];
+	activeRootId: string | null;
 };
 
 export type QueuedChatMessage = {
