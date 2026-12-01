@@ -33,6 +33,7 @@ import Trash2 from "lucide-react-native/icons/trash-2";
 import Unplug from "lucide-react-native/icons/unplug";
 import X from "lucide-react-native/icons/x";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AgentArt } from "../../components/agent-art";
 import { AppText } from "../../components/product";
 import { Sheet } from "../../components/sheet";
@@ -169,10 +170,63 @@ function ConversationMenu({
 	const menu = useRef<HTMLDivElement>(null);
 	const wasOpen = useRef(false);
 	const skipRestore = useRef(false);
+	const [menuPosition, setMenuPosition] = useState<{
+		top: number;
+		left: number;
+	} | null>(null);
+
+	useLayoutEffect(() => {
+		if (!open) {
+			setMenuPosition(null);
+			return;
+		}
+		const gap = 6;
+		const edgePadding = 8;
+
+		function updatePosition() {
+			const triggerEl = trigger.current;
+			const menuEl = menu.current;
+			if (!triggerEl || !menuEl) return;
+			const anchor = triggerEl.getBoundingClientRect();
+			const rect = menuEl.getBoundingClientRect();
+			const viewportWidth = window.innerWidth;
+			const viewportHeight = window.innerHeight;
+			const fitsBelow =
+				anchor.bottom + gap + rect.height <= viewportHeight - edgePadding;
+			const fitsAbove = anchor.top - gap - rect.height >= edgePadding;
+			const openUp =
+				!fitsBelow &&
+				(fitsAbove || anchor.top > viewportHeight - anchor.bottom);
+			const rawTop = openUp
+				? anchor.top - gap - rect.height
+				: anchor.bottom + gap;
+			const top = Math.max(
+				edgePadding,
+				Math.min(rawTop, viewportHeight - rect.height - edgePadding),
+			);
+			const rawLeft =
+				placement === "sidebar" ? anchor.right - rect.width : anchor.left;
+			const left = Math.max(
+				edgePadding,
+				Math.min(rawLeft, viewportWidth - rect.width - edgePadding),
+			);
+			setMenuPosition({ top, left });
+		}
+
+		updatePosition();
+		window.addEventListener("resize", updatePosition);
+		window.addEventListener("scroll", updatePosition, true);
+		return () => {
+			window.removeEventListener("resize", updatePosition);
+			window.removeEventListener("scroll", updatePosition, true);
+		};
+	}, [open, placement]);
 
 	useEffect(() => {
 		if (open)
-			menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus();
+			menu.current
+				?.querySelector<HTMLElement>("[role='menuitem']")
+				?.focus({ preventScroll: true });
 		else if (wasOpen.current && !skipRestore.current) trigger.current?.focus();
 		wasOpen.current = open;
 		skipRestore.current = false;
@@ -181,7 +235,9 @@ function ConversationMenu({
 	useEffect(() => {
 		if (!open) return;
 		function closeOutside(event: PointerEvent) {
-			if (!root.current?.contains(event.target as Node)) onClose();
+			const target = event.target as Node;
+			if (!root.current?.contains(target) && !menu.current?.contains(target))
+				onClose();
 		}
 		document.addEventListener("pointerdown", closeOutside);
 		return () => document.removeEventListener("pointerdown", closeOutside);
@@ -229,54 +285,62 @@ function ConversationMenu({
 			>
 				{children}
 			</button>
-			{open && (
-				<div
-					className="conversation-menu"
-					role="menu"
-					onKeyDown={onMenuKeyDown}
-					ref={menu}
-				>
-					<button
-						role="menuitem"
-						type="button"
-						onClick={() => {
-							onStar();
-							onClose();
-						}}
+			{open &&
+				typeof document !== "undefined" &&
+				createPortal(
+					<div
+						className="conversation-menu"
+						role="menu"
+						onKeyDown={onMenuKeyDown}
+						ref={menu}
+						style={
+							menuPosition
+								? { top: menuPosition.top, left: menuPosition.left }
+								: { top: 0, left: 0, visibility: "hidden" }
+						}
 					>
-						<Star
-							size={15}
-							fill={conversation.isStarred ? "currentColor" : "none"}
-						/>
-						{conversation.isStarred ? copy.unstar : copy.star}
-					</button>
-					<button
-						role="menuitem"
-						type="button"
-						onClick={() => {
-							skipRestore.current = true;
-							onRename();
-							onClose();
-						}}
-					>
-						<Pencil size={15} />
-						{copy.rename}
-					</button>
-					<hr className="conversation-menu-separator" />
-					<button
-						className="is-destructive"
-						role="menuitem"
-						type="button"
-						onClick={() => {
-							onDelete();
-							onClose();
-						}}
-					>
-						<Trash2 size={15} />
-						{copy.delete}
-					</button>
-				</div>
-			)}
+						<button
+							role="menuitem"
+							type="button"
+							onClick={() => {
+								onStar();
+								onClose();
+							}}
+						>
+							<Star
+								size={15}
+								fill={conversation.isStarred ? "currentColor" : "none"}
+							/>
+							{conversation.isStarred ? copy.unstar : copy.star}
+						</button>
+						<button
+							role="menuitem"
+							type="button"
+							onClick={() => {
+								skipRestore.current = true;
+								onRename();
+								onClose();
+							}}
+						>
+							<Pencil size={15} />
+							{copy.rename}
+						</button>
+						<hr className="conversation-menu-separator" />
+						<button
+							className="is-destructive"
+							role="menuitem"
+							type="button"
+							onClick={() => {
+								onDelete();
+								onClose();
+							}}
+						>
+							<Trash2 size={15} />
+							{copy.delete}
+						</button>
+					</div>,
+					document.body,
+				)}
 		</div>
 	);
 }
@@ -627,8 +691,7 @@ export function AppShell() {
 	const recognitionRef = useRef<{ stop: () => void } | null>(null);
 	const touchStartX = useRef(0);
 	const historyPositions = useRef<Map<string, number> | null>(null);
-	const active =
-		conversations.find((item) => item.id === activeId) ?? conversations[0];
+	const active = conversations.find((item) => item.id === activeId);
 	const activeThread = active ? getActiveThread(active) : [];
 	const isMessageGenerating = (message: ChatMessage) =>
 		activeThread[activeThread.findIndex((item) => item.id === message.id) + 1]
@@ -781,19 +844,29 @@ export function AppShell() {
 	);
 
 	function createChat() {
-		const conversation = makeConversation();
-		setConversations((current) => [conversation, ...current]);
-		setActiveId(conversation.id);
+		setActiveId("");
 		setVisibleMessageCount(50);
 		setAtLatest(true);
 		setSidebarOpen(false);
 		setFiles([]);
+		setEditingMessageId(null);
+		setRenamingId(null);
+		setOpenHistoryMenu(null);
 		input.current?.focus();
 	}
 
 	function deleteConversation(id: string) {
 		// TODO: connect to backend.
 		const removed = conversations.find((item) => item.id === id);
+		if (
+			removed &&
+			getActiveThread(removed).some(
+				(message) =>
+					message.role === "assistant" && message.status === "pending",
+			)
+		) {
+			abort.current?.abort();
+		}
 		for (const message of removed?.messages ?? []) {
 			for (const file of message.attachments) {
 				if (file.url) {
@@ -802,10 +875,24 @@ export function AppShell() {
 				}
 			}
 		}
-		const remaining = conversations.filter((item) => item.id !== id);
-		const fresh = makeConversation();
-		setConversations([fresh, ...remaining]);
-		setActiveId(fresh.id);
+		setConversations((current) => current.filter((item) => item.id !== id));
+		setDrafts((current) => {
+			if (!(id in current)) return current;
+			const { [id]: _removed, ...rest } = current;
+			return rest;
+		});
+		setQueued((current) =>
+			current.filter((item) => item.conversationId !== id),
+		);
+		if (renamingId === id) setRenamingId(null);
+		if (openHistoryMenu?.startsWith(`${id}:`)) setOpenHistoryMenu(null);
+		if (activeId === id) {
+			setActiveId("");
+			setVisibleMessageCount(50);
+			setAtLatest(true);
+			setFiles([]);
+			setEditingMessageId(null);
+		}
 		setDeleteTarget(null);
 	}
 
@@ -924,10 +1011,6 @@ export function AppShell() {
 		const clean = text.trim();
 		if (!clean && !attachments.length) return;
 		const conversation = active ?? makeConversation();
-		if (!active) {
-			setConversations((current) => [conversation, ...current]);
-			setActiveId(conversation.id);
-		}
 		const now = Date.now();
 		const queuedMessage: QueuedChatMessage = {
 			id: crypto.randomUUID(),
@@ -937,9 +1020,17 @@ export function AppShell() {
 			attachments,
 		};
 		if (isGenerating) {
+			if (!active) {
+				setConversations((current) => [conversation, ...current]);
+				setActiveId(conversation.id);
+			}
 			setQueued((current) => [...current, queuedMessage]);
 			setShowQueue(true);
-			setDrafts((current) => ({ ...current, [conversation.id]: "" }));
+			setDrafts((current) => ({
+				...current,
+				...(active ? {} : { new: "" }),
+				[conversation.id]: "",
+			}));
 			setFiles([]);
 			return;
 		}
@@ -965,23 +1056,29 @@ export function AppShell() {
 			children: [],
 			activeChildId: null,
 		};
-		setConversations((current) =>
-			current.map((item) =>
-				item.id !== conversation.id
-					? item
-					: appendMessage(
-							appendMessage(
-								{
-									...item,
-									updatedAt: now,
-								},
-								userMessage,
-							),
-							reply,
-						),
+		const nextConversation = appendMessage(
+			appendMessage(
+				{
+					...conversation,
+					updatedAt: now,
+				},
+				userMessage,
 			),
+			reply,
 		);
-		setDrafts((current) => ({ ...current, [conversation.id]: "" }));
+		setConversations((current) =>
+			active
+				? current.map((item) =>
+						item.id === conversation.id ? nextConversation : item,
+					)
+				: [nextConversation, ...current],
+		);
+		if (!active) setActiveId(conversation.id);
+		setDrafts((current) => ({
+			...current,
+			...(active ? {} : { new: "" }),
+			[conversation.id]: "",
+		}));
 		setFiles([]);
 		void streamPreviewResponse(conversation.id, userMessage, reply);
 	}
@@ -1113,11 +1210,13 @@ export function AppShell() {
 		recognition.lang = language === "id" ? "id-ID" : "en-US";
 		recognition.onresult = (event) => {
 			const transcript = event.results?.[0]?.[0]?.transcript;
-			if (transcript)
+			if (transcript) {
+				const draftKey = active?.id ?? "new";
 				setDrafts((current) => ({
 					...current,
-					[active.id]: `${current[active.id] ?? ""}${transcript}`,
+					[draftKey]: `${current[draftKey] ?? ""}${transcript}`,
 				}));
+			}
 		};
 		recognition.onend = () => {
 			recognitionRef.current = null;
