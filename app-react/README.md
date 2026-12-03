@@ -1,6 +1,6 @@
 # Meeting Agent Web
 
-An Expo Router and React Native Web starter using the Meeting Agent design system. The welcome screen opens at `/`. Its sign-in and sign-up controls explain availability while authentication is pending. Open `/playground` directly for the sample meeting workflow. It previews an invitation without sending one and renders sample notes, a workflow diagram, and a PDF.
+An Expo Router and React Native Web starter using the Meeti![alt text](image.png)ng Agent design system. The welcome screen opens at `/`. Its sign-in and sign-up controls explain availability while authentication is pending. Open `/playground` directly for the sample meeting workflow. It previews an invitation without sending one and renders sample notes, a workflow diagram, and a PDF.
 
 ## Run locally
 

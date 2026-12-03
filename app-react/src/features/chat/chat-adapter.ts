@@ -5,6 +5,8 @@ export type ChatRequest = {
 	messageId: string;
 	text: string;
 	attachments: Pick<ChatAttachment, "name" | "type" | "size">[];
+	model?: string;
+	effort?: "flash" | "medium" | "high" | "max";
 };
 
 export type ChatEvent =

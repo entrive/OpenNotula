@@ -40,6 +40,12 @@ import { Sheet } from "../../components/sheet";
 import { localPreviewChat } from "./chat-adapter";
 import { chatCopy } from "./chat-copy";
 import {
+	ChatModelSelect,
+	type ModelEffort,
+	type ModelPreference,
+	readModelPreference,
+} from "./chat-model-select";
+import {
 	appendMessage,
 	editMessage,
 	getActiveThread,
@@ -657,6 +663,8 @@ export function AppShell() {
 	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 	const [isMobileLayout, setIsMobileLayout] = useState(false);
 	const [mode, setMode] = useState<"chat" | "meet">("chat");
+	const [modelPreference, setModelPreference] =
+		useState<ModelPreference>(readModelPreference);
 	const [atLatest, setAtLatest] = useState(true);
 	const [visibleMessageCount, setVisibleMessageCount] = useState(50);
 	const [notice, setNotice] = useState("");
@@ -682,6 +690,12 @@ export function AppShell() {
 	const { language } = useLocale();
 	const copy = chatCopy[language];
 	const accountName = useAccountName();
+	useEffect(() => {
+		localStorage.setItem(
+			"meeting-agent:model-preference",
+			JSON.stringify(modelPreference),
+		);
+	}, [modelPreference]);
 	const input = useRef<HTMLTextAreaElement>(null);
 	const renameInput = useRef<HTMLInputElement>(null);
 	const filePicker = useRef<HTMLInputElement>(null);
@@ -1022,6 +1036,8 @@ export function AppShell() {
 		conversationId: string,
 		userMessage: ChatMessage,
 		reply: ChatMessage,
+		model: string,
+		effort: ModelEffort,
 	) {
 		const controller = new AbortController();
 		abort.current = controller;
@@ -1036,6 +1052,8 @@ export function AppShell() {
 						type,
 						size,
 					})),
+					model,
+					effort,
 				},
 				controller.signal,
 			)) {
@@ -1141,7 +1159,13 @@ export function AppShell() {
 			[conversation.id]: "",
 		}));
 		setFiles([]);
-		void streamPreviewResponse(conversation.id, userMessage, reply);
+		void streamPreviewResponse(
+			conversation.id,
+			userMessage,
+			reply,
+			modelPreference.modelId,
+			modelPreference.effort,
+		);
 	}
 
 	function toggleStar(conversationId: string) {
@@ -1218,7 +1242,13 @@ export function AppShell() {
 		);
 		setEditingMessageId(null);
 		setEditingText("");
-		void streamPreviewResponse(conversation.id, edited, reply);
+		void streamPreviewResponse(
+			conversation.id,
+			edited,
+			reply,
+			modelPreference.modelId,
+			modelPreference.effort,
+		);
 		requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
 	}
 
@@ -2098,16 +2128,14 @@ export function AppShell() {
 												event.target.value = "";
 											}}
 										/>
-										<button
-											type="button"
-											className="chat-model-select"
-											onClick={() =>
-												setNotice("Notula-Lite Flash · local preview mode.")
+										<ChatModelSelect
+											copy={copy}
+											preference={modelPreference}
+											onPreferenceChange={setModelPreference}
+											onOpenSettings={() =>
+												setNotice("Settings are not available in this preview.")
 											}
-										>
-											Notula-Lite Flash
-											<ChevronDown size={14} />
-										</button>
+										/>
 									</div>
 									<div className="chat-composer-right">
 										<span className="chat-preview-label">
