@@ -37,6 +37,7 @@ import { createPortal } from "react-dom";
 import { AgentArt } from "../../components/agent-art";
 import { AppText } from "../../components/product";
 import { Sheet } from "../../components/sheet";
+import { formatAttachmentName } from "./attachment-utils";
 import { localPreviewChat } from "./chat-adapter";
 import { chatCopy } from "./chat-copy";
 import {
@@ -63,6 +64,7 @@ import type {
 import { MessageMarkdown } from "./renderers/message-markdown";
 
 const STORAGE_KEY = "meeting-agent:chat-preview:v1";
+const MAX_SIDEBAR_CHATS = 15;
 const PREVIEW_LIMIT = 10 * 1024 * 1024;
 const LARGE_TEXT_LIMIT = 4_000;
 const suggestions = [
@@ -141,6 +143,96 @@ function formatTime(timestamp: number) {
 		hour: "numeric",
 		minute: "2-digit",
 	}).format(timestamp);
+}
+
+function StagedAttachments({
+	files,
+	onOpen,
+	onRemove,
+}: {
+	files: ChatAttachment[];
+	onOpen: (file: ChatAttachment) => void;
+	onRemove: (id: string) => void;
+}) {
+	const row = useRef<HTMLDivElement>(null);
+	const previousFiles = useRef(new Set<string>());
+
+	useEffect(() => {
+		const element = row.current;
+		if (!element) return;
+		const narrow = window.matchMedia("(width < 640px)");
+		const newest = files.at(-1);
+		const added = newest && !previousFiles.current.has(newest.id);
+		previousFiles.current = new Set(files.map((file) => file.id));
+
+		function updateEdges() {
+			if (!element) return;
+			element.toggleAttribute("data-clipped-left", element.scrollLeft > 1);
+			element.toggleAttribute(
+				"data-clipped-right",
+				element.scrollWidth - element.clientWidth - element.scrollLeft > 1,
+			);
+		}
+
+		const frame = requestAnimationFrame(() => {
+			updateEdges();
+			if (added && narrow.matches && element.hasAttribute("data-clipped-right"))
+				element.lastElementChild?.scrollIntoView({
+					inline: "end",
+					block: "nearest",
+					behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+						.matches
+						? "instant"
+						: "smooth",
+				});
+		});
+		const observer = new ResizeObserver(updateEdges);
+		observer.observe(element);
+		element.addEventListener("scroll", updateEdges, { passive: true });
+		return () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+			element.removeEventListener("scroll", updateEdges);
+		};
+	}, [files]);
+
+	return (
+		<div ref={row} className="chat-attachment-staging">
+			{files.map((file) => {
+				const shortName = formatAttachmentName(file.name);
+				const dot = file.name.lastIndexOf(".");
+				const extension =
+					dot > 0 && dot < file.name.length - 1 ? file.name.slice(dot) : "";
+				return (
+					<div key={file.id} className="chat-file-chip" title={file.name}>
+						<button
+							type="button"
+							className="chat-file-open"
+							aria-label={file.name}
+							onClick={() => onOpen(file)}
+						>
+							<FileIcon size={16} />
+							<span className="chat-file-name-full">{file.name}</span>
+							<span className="chat-file-name-short">
+								<span>
+									{shortName.slice(0, shortName.length - extension.length)}
+								</span>
+								{extension && <span>{extension}</span>}
+							</span>
+							<small>{formatSize(file.size)}</small>
+						</button>
+						<button
+							type="button"
+							aria-label={`Remove ${file.name}`}
+							onClick={() => onRemove(file.id)}
+						>
+							<X size={15} />
+						</button>
+					</div>
+				);
+			})}
+		</div>
+	);
 }
 
 function useLocale() {
@@ -639,6 +731,36 @@ function useAccountName() {
 	return name;
 }
 
+function ChatSearch({
+	value,
+	onValueChange,
+	placeholder,
+	label = placeholder,
+	inputRef,
+	showShortcut = false,
+}: {
+	value: string;
+	onValueChange: (value: string) => void;
+	placeholder: string;
+	label?: string;
+	inputRef?: React.Ref<HTMLInputElement>;
+	showShortcut?: boolean;
+}) {
+	return (
+		<label className="chat-search">
+			<Search size={17} aria-hidden />
+			<input
+				ref={inputRef}
+				value={value}
+				onChange={(event) => onValueChange(event.currentTarget.value)}
+				placeholder={placeholder}
+				aria-label={label}
+			/>
+			{showShortcut && <kbd>⌘ K</kbd>}
+		</label>
+	);
+}
+
 export function AppShell() {
 	const [saved] = useState(loadSaved);
 	const [conversations, setConversations] = useState<ChatConversation[]>(
@@ -659,6 +781,8 @@ export function AppShell() {
 	const [files, setFiles] = useState<ChatAttachment[]>([]);
 	const [query, setQuery] = useState("");
 	const [showArchived, setShowArchived] = useState(false);
+	const [allChatsOpen, setAllChatsOpen] = useState(false);
+	const [allChatsQuery, setAllChatsQuery] = useState("");
 	const [sidebarOpen, setSidebarOpen] = useState(false);
 	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 	const [isMobileLayout, setIsMobileLayout] = useState(false);
@@ -701,6 +825,9 @@ export function AppShell() {
 	const filePicker = useRef<HTMLInputElement>(null);
 	const list = useRef<LegendListRef>(null);
 	const previewDialog = useRef<HTMLElement>(null);
+	const allChatsDialog = useRef<HTMLElement>(null);
+	const allChatsSearch = useRef<HTMLInputElement>(null);
+	const allChatsTrigger = useRef<HTMLButtonElement>(null);
 	const sidebarToggle = useRef<HTMLButtonElement>(null);
 	const previousFocus = useRef<HTMLElement | null>(null);
 	const abort = useRef<AbortController | null>(null);
@@ -725,26 +852,51 @@ export function AppShell() {
 		(message) => message.role === "assistant" && message.status === "pending",
 	);
 	const draft = drafts[active?.id ?? "new"] ?? "";
-	const visibleConversations = useMemo(
+	const allSidebarConversations = useMemo(
 		() =>
-			conversations
+			[...conversations]
 				.filter((item) => item.archived === showArchived)
-				.filter(
-					(item) =>
-						!query ||
-						getConversationTitle(item)
-							.toLowerCase()
-							.includes(query.toLowerCase()) ||
-						getActiveThread(item).some((message) =>
-							message.text.toLowerCase().includes(query.toLowerCase()),
-						),
-				)
 				.sort(
 					(a, b) =>
 						Number(b.isStarred) - Number(a.isStarred) ||
 						b.updatedAt - a.updatedAt,
 				),
-		[conversations, query, showArchived],
+		[conversations, showArchived],
+	);
+	const visibleConversations = useMemo(
+		() =>
+			allSidebarConversations.filter(
+				(item) =>
+					!query ||
+					getConversationTitle(item)
+						.toLowerCase()
+						.includes(query.toLowerCase()) ||
+					getActiveThread(item).some((message) =>
+						message.text.toLowerCase().includes(query.toLowerCase()),
+					),
+			),
+		[allSidebarConversations, query],
+	);
+	const sidebarConversations = useMemo(() => {
+		const items = visibleConversations.slice(0, MAX_SIDEBAR_CHATS);
+		if (
+			active &&
+			active.archived === showArchived &&
+			visibleConversations.length > MAX_SIDEBAR_CHATS &&
+			!items.some((item) => item.id === active.id) &&
+			visibleConversations.some((item) => item.id === active.id)
+		)
+			items[MAX_SIDEBAR_CHATS - 1] = active;
+		return items;
+	}, [active, showArchived, visibleConversations]);
+	const allChatsMatches = useMemo(
+		() =>
+			allSidebarConversations.filter((conversation) =>
+				getConversationTitle(conversation)
+					.toLocaleLowerCase()
+					.includes(allChatsQuery.trim().toLocaleLowerCase()),
+			),
+		[allChatsQuery, allSidebarConversations],
 	);
 
 	useLayoutEffect(() => {
@@ -823,6 +975,51 @@ export function AppShell() {
 			document.body.style.overflow = previousOverflow;
 		};
 	}, [previewAttachment]);
+
+	useEffect(() => {
+		if (!allChatsOpen) return;
+		const previousOverflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		const focusable = allChatsDialog.current?.querySelectorAll<HTMLElement>(
+			"input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex='-1'])",
+		);
+		const focusFrame = requestAnimationFrame(() =>
+			allChatsSearch.current?.focus(),
+		);
+		function containFocus(event: KeyboardEvent) {
+			if (event.key === "Escape") {
+				if ((event.target as HTMLElement).closest(".conversation-menu")) return;
+				event.preventDefault();
+				setAllChatsOpen(false);
+				return;
+			}
+			if (event.key !== "Tab" || !focusable?.length) return;
+			if (!allChatsDialog.current?.contains(document.activeElement)) {
+				event.preventDefault();
+				allChatsSearch.current?.focus();
+				return;
+			}
+			const first = focusable[0];
+			const last = focusable[focusable.length - 1];
+			if (event.shiftKey && document.activeElement === first) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && document.activeElement === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		}
+		window.addEventListener("keydown", containFocus);
+		return () => {
+			cancelAnimationFrame(focusFrame);
+			window.removeEventListener("keydown", containFocus);
+			document.body.style.overflow = previousOverflow;
+			requestAnimationFrame(() => {
+				const trigger = allChatsTrigger.current;
+				if (trigger && !trigger.closest("[inert]")) trigger.focus();
+			});
+		};
+	}, [allChatsOpen]);
 
 	useEffect(() => {
 		const media = window.matchMedia("(max-width: 760px)");
@@ -969,6 +1166,99 @@ export function AppShell() {
 			setEditingMessageId(null);
 		}
 		setDeleteTarget(null);
+	}
+
+	function openConversation(
+		conversation: ChatConversation,
+		fromAllChats = false,
+	) {
+		setActiveActionItemId(null);
+		setActiveId(conversation.id);
+		setVisibleMessageCount(50);
+		setAtLatest(true);
+		if (fromAllChats) setAllChatsOpen(false);
+		if (!fromAllChats || isMobileLayout) setSidebarOpen(false);
+	}
+
+	function renderConversationItem(
+		conversation: ChatConversation,
+		fromAllChats = false,
+	) {
+		const menuKey = `${conversation.id}:${fromAllChats ? "all-chats" : "sidebar"}`;
+		return (
+			<li
+				className={`chat-history-item${conversation.id === active?.id ? " is-selected" : ""}${conversation.id === activeActionItemId ? " is-actions-active" : ""}`}
+				data-conversation-id={conversation.id}
+				key={`${fromAllChats ? "all-chats" : "sidebar"}-${conversation.id}`}
+				onPointerDown={(event) => startLongPress(conversation.id, event)}
+				onPointerMove={(event) => {
+					const start = longPressStart.current;
+					if (!start) return;
+					if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10)
+						cancelLongPress();
+				}}
+				onPointerUp={cancelLongPress}
+				onPointerCancel={cancelLongPress}
+				onContextMenu={(event) => {
+					if (
+						activeActionItemId === conversation.id ||
+						suppressNextClickId.current === conversation.id
+					)
+						event.preventDefault();
+				}}
+			>
+				<button
+					type="button"
+					className="chat-history-open"
+					onClick={() => {
+						if (suppressNextClickId.current === conversation.id) {
+							suppressNextClickId.current = null;
+							return;
+						}
+						openConversation(conversation, fromAllChats);
+					}}
+					title={getConversationTitle(conversation)}
+				>
+					<span>{getConversationTitle(conversation)}</span>
+					{conversation.unread && (
+						<span
+							className="chat-unread-dot"
+							role="img"
+							aria-label="Unread conversation"
+						/>
+					)}
+				</button>
+				<button
+					type="button"
+					className={`chat-history-star${conversation.isStarred ? " is-starred" : ""}`}
+					aria-label={`${conversation.isStarred ? copy.unstar : copy.star}: ${getConversationTitle(conversation)}`}
+					title={conversation.isStarred ? copy.unstar : copy.star}
+					onClick={() => toggleStar(conversation.id)}
+				>
+					<Star
+						size={15}
+						fill={conversation.isStarred ? "currentColor" : "none"}
+					/>
+				</button>
+				<ConversationMenu
+					conversation={conversation}
+					placement="sidebar"
+					copy={copy}
+					open={openHistoryMenu === menuKey}
+					onToggle={() =>
+						setOpenHistoryMenu((current) =>
+							current === menuKey ? null : menuKey,
+						)
+					}
+					onClose={() => setOpenHistoryMenu(null)}
+					onStar={() => toggleStar(conversation.id)}
+					onRename={() => beginRename(conversation)}
+					onDelete={() => setDeleteTarget(conversation)}
+				>
+					<MoreHorizontal size={16} />
+				</ConversationMenu>
+			</li>
+		);
 	}
 
 	function removeFile(id: string) {
@@ -1451,154 +1741,94 @@ export function AppShell() {
 					if (touchStartX.current - endX > 80) setSidebarOpen(false);
 				}}
 			>
-				<div className="chat-search-wrap">
-					<label className="chat-search">
-						<Search size={17} aria-hidden />
-						<input
-							value={query}
-							onChange={(event) => setQuery(event.target.value)}
-							placeholder={copy.search}
-							aria-label="Search conversations"
-						/>
-						<kbd>⌘ K</kbd>
-					</label>
-					<button
-						type="button"
-						className="chat-close-sidebar"
-						aria-label="Close navigation"
-						onClick={() => setSidebarOpen(false)}
-					>
-						<X size={19} />
-					</button>
-				</div>
-				<nav className="chat-nav" aria-label="Workspace">
-					{navigation.map(({ label, icon: Icon }, index) => (
-						<button
-							type="button"
-							key={label}
-							className={`chat-nav-item${index === 0 ? " is-current" : ""}`}
-							onClick={
-								index === 0
-									? createChat
-									: () =>
-											setNotice(`${label} is not part of this chat preview.`)
-							}
-						>
-							<Icon size={19} strokeWidth={1.8} />
-							<span>{copy.nav[label as keyof typeof copy.nav]}</span>
-						</button>
-					))}
-				</nav>
-				<div className="chat-history-heading">
-					<strong>{showArchived ? copy.archived : copy.all}</strong>
-					<div>
-						<button
-							type="button"
-							className="chat-icon-button"
-							aria-label="Toggle archived conversations"
-							onClick={() => setShowArchived((value) => !value)}
-						>
-							<Filter size={17} />
-						</button>
-					</div>
-				</div>
-				<ul
-					className="chat-history"
-					aria-label={showArchived ? "Archived conversations" : "Conversations"}
+				<div
+					className="chat-sidebar-scroll"
 					onScroll={() => {
 						cancelLongPress();
 						if (activeActionItemId) setActiveActionItemId(null);
 					}}
 				>
-					{visibleConversations.map((conversation) => (
-						<li
-							className={`chat-history-item${conversation.id === active?.id ? " is-selected" : ""}${conversation.id === activeActionItemId ? " is-actions-active" : ""}`}
-							data-conversation-id={conversation.id}
-							key={conversation.id}
-							onPointerDown={(event) => startLongPress(conversation.id, event)}
-							onPointerMove={(event) => {
-								const start = longPressStart.current;
-								if (!start) return;
-								if (
-									Math.hypot(event.clientX - start.x, event.clientY - start.y) >
-									10
-								)
-									cancelLongPress();
-							}}
-							onPointerUp={cancelLongPress}
-							onPointerCancel={cancelLongPress}
-							onContextMenu={(event) => {
-								if (
-									activeActionItemId === conversation.id ||
-									suppressNextClickId.current === conversation.id
-								)
-									event.preventDefault();
-							}}
+					<div className="chat-search-wrap">
+						<ChatSearch
+							value={query}
+							onValueChange={setQuery}
+							placeholder={copy.search}
+							label="Search conversations"
+							showShortcut
+						/>
+						<button
+							type="button"
+							className="chat-close-sidebar"
+							aria-label="Close navigation"
+							onClick={() => setSidebarOpen(false)}
 						>
+							<X size={19} />
+						</button>
+					</div>
+					<nav className="chat-nav" aria-label="Workspace">
+						{navigation.map(({ label, icon: Icon }, index) => (
 							<button
 								type="button"
-								className="chat-history-open"
-								onClick={() => {
-									if (suppressNextClickId.current === conversation.id) {
-										suppressNextClickId.current = null;
-										return;
-									}
-									setActiveActionItemId(null);
-									setActiveId(conversation.id);
-									setVisibleMessageCount(50);
-									setAtLatest(true);
-									setSidebarOpen(false);
-								}}
-								title={getConversationTitle(conversation)}
-							>
-								<span>{getConversationTitle(conversation)}</span>
-								{conversation.unread && (
-									<span
-										className="chat-unread-dot"
-										role="img"
-										aria-label="Unread conversation"
-									/>
-								)}
-							</button>
-							<button
-								type="button"
-								className={`chat-history-star${conversation.isStarred ? " is-starred" : ""}`}
-								aria-label={`${conversation.isStarred ? copy.unstar : copy.star}: ${getConversationTitle(conversation)}`}
-								title={conversation.isStarred ? copy.unstar : copy.star}
-								onClick={() => toggleStar(conversation.id)}
-							>
-								<Star
-									size={15}
-									fill={conversation.isStarred ? "currentColor" : "none"}
-								/>
-							</button>
-							<ConversationMenu
-								conversation={conversation}
-								placement="sidebar"
-								copy={copy}
-								open={openHistoryMenu === `${conversation.id}:sidebar`}
-								onToggle={() =>
-									setOpenHistoryMenu((current) =>
-										current === `${conversation.id}:sidebar`
-											? null
-											: `${conversation.id}:sidebar`,
-									)
+								key={label}
+								className={`chat-nav-item${index === 0 ? " is-current" : ""}`}
+								onClick={
+									index === 0
+										? createChat
+										: () =>
+												setNotice(`${label} is not part of this chat preview.`)
 								}
-								onClose={() => setOpenHistoryMenu(null)}
-								onStar={() => toggleStar(conversation.id)}
-								onRename={() => beginRename(conversation)}
-								onDelete={() => setDeleteTarget(conversation)}
 							>
-								<MoreHorizontal size={16} />
-							</ConversationMenu>
-						</li>
-					))}
-					{!visibleConversations.length && (
-						<li className="chat-history-empty">
-							{query ? copy.noMatches : copy.emptyHistory}
-						</li>
-					)}
-				</ul>
+								<Icon size={19} strokeWidth={1.8} />
+								<span>{copy.nav[label as keyof typeof copy.nav]}</span>
+							</button>
+						))}
+					</nav>
+					<div className="chat-history-heading">
+						<strong>{showArchived ? copy.archived : copy.all}</strong>
+						<div>
+							<button
+								type="button"
+								className="chat-icon-button"
+								aria-label="Toggle archived conversations"
+								onClick={() => setShowArchived((value) => !value)}
+							>
+								<Filter size={17} />
+							</button>
+						</div>
+					</div>
+					<ul
+						className="chat-history"
+						aria-label={
+							showArchived ? "Archived conversations" : "Conversations"
+						}
+					>
+						{sidebarConversations.map((conversation) =>
+							renderConversationItem(conversation),
+						)}
+						{!visibleConversations.length && (
+							<li className="chat-history-empty">
+								{query ? copy.noMatches : copy.emptyHistory}
+							</li>
+						)}
+						{visibleConversations.length > MAX_SIDEBAR_CHATS && (
+							<li className="chat-history-view-all">
+								<button
+									type="button"
+									className="chat-history-open chat-view-all-button"
+									aria-label={`${copy.viewAll} ${visibleConversations.length} chats`}
+									ref={allChatsTrigger}
+									onClick={() => {
+										setAllChatsQuery("");
+										setAllChatsOpen(true);
+									}}
+								>
+									<span className="chat-view-all-label">{copy.viewAll}</span>
+									<ChevronRight size={17} />
+								</button>
+							</li>
+						)}
+					</ul>
+				</div>
 				<footer className="chat-profile">
 					<div className="chat-profile-avatar" aria-hidden>
 						D
@@ -2058,28 +2288,11 @@ export function AppShell() {
 								}}
 							>
 								{files.length > 0 && (
-									<div className="chat-attachment-staging">
-										{files.map((file) => (
-											<div key={file.id} className="chat-file-chip">
-												<button
-													type="button"
-													className="chat-file-open"
-													onClick={() => openAttachmentPreview(file)}
-												>
-													<FileIcon size={16} />
-													<span>{file.name}</span>
-													<small>{formatSize(file.size)}</small>
-												</button>
-												<button
-													type="button"
-													aria-label={`Remove ${file.name}`}
-													onClick={() => removeFile(file.id)}
-												>
-													<X size={15} />
-												</button>
-											</div>
-										))}
-									</div>
+									<StagedAttachments
+										files={files}
+										onOpen={openAttachmentPreview}
+										onRemove={removeFile}
+									/>
 								)}
 								<textarea
 									ref={input}
@@ -2131,6 +2344,7 @@ export function AppShell() {
 										<ChatModelSelect
 											copy={copy}
 											preference={modelPreference}
+											onMobileOpen={() => input.current?.blur()}
 											onPreferenceChange={setModelPreference}
 											onOpenSettings={() =>
 												setNotice("Settings are not available in this preview.")
@@ -2184,6 +2398,58 @@ export function AppShell() {
 					</>
 				)}
 			</main>
+			{allChatsOpen && (
+				<div className="chat-preview-overlay">
+					<button
+						type="button"
+						className="chat-preview-dismiss"
+						aria-label={copy.cancel}
+						tabIndex={-1}
+						onClick={() => setAllChatsOpen(false)}
+					/>
+					<section
+						ref={allChatsDialog}
+						className="chat-file-preview chat-all-chats-dialog"
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby="all-chats-title"
+					>
+						<header>
+							<h2 id="all-chats-title">{copy.allChats}</h2>
+							<button
+								type="button"
+								aria-label={copy.cancel}
+								onClick={() => setAllChatsOpen(false)}
+							>
+								<X size={19} />
+							</button>
+						</header>
+						<div className="chat-search-wrap chat-all-chats-search">
+							<ChatSearch
+								inputRef={allChatsSearch}
+								value={allChatsQuery}
+								onValueChange={setAllChatsQuery}
+								placeholder={copy.searchChats}
+							/>
+						</div>
+						<ul
+							className="chat-all-chats-list"
+							aria-label={copy.allChats}
+							onScroll={() => {
+								cancelLongPress();
+								if (activeActionItemId) setActiveActionItemId(null);
+							}}
+						>
+							{allChatsMatches.map((conversation) =>
+								renderConversationItem(conversation, true),
+							)}
+							{!allChatsMatches.length && (
+								<li className="chat-all-chats-empty">{copy.noChatsFound}</li>
+							)}
+						</ul>
+					</section>
+				</div>
+			)}
 			{previewAttachment && (
 				<div className="chat-preview-overlay">
 					<button

@@ -9,7 +9,14 @@ import Search from "lucide-react-native/icons/search";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import Zap from "lucide-react-native/icons/zap";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import type { chatCopy } from "./chat-copy";
 
@@ -36,6 +43,18 @@ const builtInModels = [
 	},
 ] as const;
 const efforts: ModelEffort[] = ["flash", "medium", "high", "max"];
+
+function isPickerBackdrop(event: React.MouseEvent<HTMLElement>) {
+	if (event.target !== event.currentTarget) return false;
+	const { left, right, top, bottom } =
+		event.currentTarget.getBoundingClientRect();
+	return (
+		event.clientX < left ||
+		event.clientX > right ||
+		event.clientY < top ||
+		event.clientY > bottom
+	);
+}
 
 export function readModelPreference(): ModelPreference {
 	if (typeof localStorage === "undefined")
@@ -101,14 +120,17 @@ export function ChatModelSelect({
 	preference,
 	onPreferenceChange,
 	onOpenSettings,
+	onMobileOpen,
 }: {
 	copy: ModelCopy;
 	preference: ModelPreference;
 	onPreferenceChange: (preference: ModelPreference) => void;
 	onOpenSettings: () => void;
+	onMobileOpen: () => void;
 }) {
 	const trigger = useRef<HTMLButtonElement>(null);
-	const mainPanel = useRef<HTMLDivElement>(null);
+	const mainPanel = useRef<HTMLElement>(null);
+	const backdropPressed = useRef(false);
 	const flyoutPanelRef = useRef<HTMLDivElement>(null);
 	const searchInput = useRef<HTMLInputElement>(null);
 	const rowRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -119,6 +141,13 @@ export function ChatModelSelect({
 	const [flyoutPosition, setFlyoutPosition] = useState({ top: 0, left: 0 });
 	const [mobile, setMobile] = useState(false);
 	const userModels = useUserModels();
+	useEffect(() => {
+		const narrow = window.matchMedia("(width < 640px)");
+		const sync = () => setMobile(narrow.matches);
+		sync();
+		narrow.addEventListener("change", sync);
+		return () => narrow.removeEventListener("change", sync);
+	}, []);
 	const modelSections = useMemo(() => {
 		const grouped = new Map<string, UserModel[]>();
 		for (const model of userModels) {
@@ -176,7 +205,10 @@ export function ChatModelSelect({
 		setOpen(false);
 		setFlyout(null);
 		setQuery("");
-		if (restoreFocus) requestAnimationFrame(() => trigger.current?.focus());
+		if (restoreFocus)
+			requestAnimationFrame(() =>
+				trigger.current?.focus({ preventScroll: true }),
+			);
 	}, []);
 
 	const placePopover = useCallback(() => {
@@ -185,6 +217,7 @@ export function ChatModelSelect({
 		if (!anchor || !panel) return;
 		const narrow = window.innerWidth < 640;
 		setMobile(narrow);
+		if (narrow) return;
 		const bounds = panel.getBoundingClientRect();
 		const left = Math.max(
 			12,
@@ -232,6 +265,7 @@ export function ChatModelSelect({
 		window.addEventListener("resize", placePopover);
 		window.addEventListener("scroll", placePopover, true);
 		const handlePointer = (event: PointerEvent) => {
+			if (mobile) return;
 			const target = event.target as Node;
 			if (
 				!mainPanel.current?.contains(target) &&
@@ -243,7 +277,7 @@ export function ChatModelSelect({
 		const handleKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
-				if (flyout) {
+				if (flyout && !mobile) {
 					setFlyout(null);
 					requestAnimationFrame(() => rowRefs.current.get(flyout)?.focus());
 				} else closeAll();
@@ -261,7 +295,33 @@ export function ChatModelSelect({
 			document.removeEventListener("pointerdown", handlePointer);
 			document.removeEventListener("keydown", handleKey);
 		};
-	}, [open, flyout, closeAll, placePopover]);
+	}, [open, flyout, mobile, closeAll, placePopover]);
+
+	useLayoutEffect(() => {
+		const dialog = mainPanel.current;
+		if (!open || !mobile || !(dialog instanceof HTMLDialogElement)) return;
+		const viewport = window.visualViewport;
+		function fitVisibleViewport() {
+			const height = viewport?.height ?? window.innerHeight;
+			const bottom = (viewport?.offsetTop ?? 0) + height;
+			dialog?.style.setProperty("--picker-visible-height", `${height}px`);
+			dialog?.style.setProperty(
+				"--picker-keyboard-inset",
+				`${Math.max(0, window.innerHeight - bottom)}px`,
+			);
+		}
+		fitVisibleViewport();
+		dialog.showModal();
+		viewport?.addEventListener("resize", fitVisibleViewport);
+		viewport?.addEventListener("scroll", fitVisibleViewport);
+		window.addEventListener("resize", fitVisibleViewport);
+		return () => {
+			dialog.close();
+			viewport?.removeEventListener("resize", fitVisibleViewport);
+			viewport?.removeEventListener("scroll", fitVisibleViewport);
+			window.removeEventListener("resize", fitVisibleViewport);
+		};
+	}, [open, mobile]);
 	useEffect(() => {
 		const valid = new Set([
 			...builtInModels.map((model) => model.id),
@@ -289,8 +349,13 @@ export function ChatModelSelect({
 	}, [open, flyout, mobile, placeFlyout]);
 	useEffect(() => {
 		if (!open || !flyout || !mobile) return;
-		requestAnimationFrame(placePopover);
-	}, [open, flyout, mobile, placePopover]);
+		const frame = requestAnimationFrame(() =>
+			mainPanel.current
+				?.querySelector<HTMLButtonElement>(".model-picker-mobile-header button")
+				?.focus({ preventScroll: true }),
+		);
+		return () => cancelAnimationFrame(frame);
+	}, [open, flyout, mobile]);
 	useEffect(() => {
 		if (!open || flyout) return;
 		requestAnimationFrame(() =>
@@ -305,9 +370,9 @@ export function ChatModelSelect({
 	useEffect(() => {
 		if (flyout === "models") {
 			setQuery("");
-			requestAnimationFrame(() => searchInput.current?.focus());
+			if (!mobile) requestAnimationFrame(() => searchInput.current?.focus());
 		}
-	}, [flyout]);
+	}, [flyout, mobile]);
 
 	function chooseModel(modelId: string) {
 		onPreferenceChange({ ...preference, modelId });
@@ -364,20 +429,25 @@ export function ChatModelSelect({
 		]?.focus();
 	}
 
+	const Panel = mobile ? "dialog" : "div";
+	const drilldown = mobile && flyout;
+
 	return (
 		<span className="chat-model-select-wrap">
 			<button
 				ref={trigger}
 				type="button"
 				className="chat-model-select"
-				aria-haspopup="menu"
+				aria-haspopup={mobile ? "dialog" : "menu"}
 				aria-expanded={open}
 				aria-label={`${copy.modelPicker}: ${triggerLabel}`}
 				title={triggerLabel}
 				onClick={() => {
 					if (open) closeAll(false);
 					else {
-						setMobile(window.innerWidth < 640);
+						const narrow = window.innerWidth < 640;
+						if (narrow) onMobileOpen();
+						setMobile(narrow);
 						setOpen(true);
 					}
 				}}
@@ -389,30 +459,68 @@ export function ChatModelSelect({
 				typeof document !== "undefined" &&
 				createPortal(
 					<>
-						<div
-							ref={mainPanel}
-							className={`model-picker-panel${mobile && flyout ? " is-drilldown" : ""}`}
-							role="menu"
-							aria-label={copy.modelPicker}
+						<Panel
+							ref={(node: HTMLElement | null) => {
+								mainPanel.current = node;
+							}}
+							className={`model-picker-panel${mobile ? " is-mobile-sheet" : ""}${drilldown ? " is-drilldown" : ""}`}
+							role={mobile ? undefined : "menu"}
+							aria-label={
+								drilldown === "effort"
+									? copy.effortLabel
+									: drilldown === "models"
+										? copy.moreModels
+										: copy.modelPicker
+							}
 							style={
-								position.top
-									? { top: position.top, left: position.left }
-									: { top: 0, left: 0, visibility: "hidden" }
+								mobile
+									? undefined
+									: position.top
+										? { top: position.top, left: position.left }
+										: { top: 0, left: 0, visibility: "hidden" }
 							}
 							onKeyDown={moveMenuFocus}
+							onCancel={
+								mobile
+									? (event: React.SyntheticEvent) => {
+											event.preventDefault();
+											closeAll();
+										}
+									: undefined
+							}
+							onPointerDown={
+								mobile
+									? (event: React.PointerEvent<HTMLElement>) => {
+											backdropPressed.current = isPickerBackdrop(event);
+										}
+									: undefined
+							}
+							onClick={
+								mobile
+									? (event: React.MouseEvent<HTMLElement>) => {
+											if (backdropPressed.current && isPickerBackdrop(event))
+												closeAll();
+											backdropPressed.current = false;
+										}
+									: undefined
+							}
 						>
-							{mobile && flyout ? (
+							{drilldown ? (
 								<div className="model-picker-mobile-header">
 									<button
 										type="button"
 										onClick={() => setFlyout(null)}
 										aria-label={copy.backToModels}
 									>
-										<ChevronLeft size={17} /> {copy.backToModels}
+										<ChevronLeft size={18} />
+										{flyout === "effort" ? copy.effortLabel : copy.moreModels}
 									</button>
 								</div>
 							) : (
-								<div className="model-picker-primary">
+								<div
+									className="model-picker-primary"
+									role={mobile ? "menu" : undefined}
+								>
 									{builtInModels.map((model) => {
 										const Icon = model.icon;
 										const selected = preference.modelId === model.id;
@@ -462,7 +570,7 @@ export function ChatModelSelect({
 											<ChevronRight size={18} />
 										</span>
 									</button>
-									<hr />
+									{!mobile && <hr />}
 									<button
 										type="button"
 										className={`model-picker-row${flyout === "models" ? " is-active" : ""}`}
@@ -485,11 +593,13 @@ export function ChatModelSelect({
 									copy={copy}
 									effort={preference.effort}
 									onChoose={chooseEffort}
+									mobile
 								/>
 							)}
 							{mobile && flyout === "models" && (
 								<MoreModels
 									copy={copy}
+									mobile
 									sections={filteredSections}
 									selectedModel={preference.modelId}
 									searchInput={searchInput}
@@ -502,7 +612,7 @@ export function ChatModelSelect({
 									}}
 								/>
 							)}
-						</div>
+						</Panel>
 						{!mobile && flyout && (
 							<div
 								ref={flyoutPanelRef}
@@ -548,13 +658,15 @@ function EffortOptions({
 	copy,
 	effort,
 	onChoose,
+	mobile = false,
 }: {
 	copy: ModelCopy;
 	effort: ModelEffort;
 	onChoose: (effort: ModelEffort) => void;
+	mobile?: boolean;
 }) {
 	return (
-		<div className="model-picker-efforts">
+		<div className="model-picker-efforts" role={mobile ? "menu" : undefined}>
 			<p>{copy.effortDescription}</p>
 			<hr />
 			{efforts.map((item) => (
@@ -587,6 +699,7 @@ function EffortOptions({
 
 function MoreModels({
 	copy,
+	mobile = false,
 	sections,
 	selectedModel,
 	searchInput,
@@ -596,6 +709,7 @@ function MoreModels({
 	onAdd,
 }: {
 	copy: ModelCopy;
+	mobile?: boolean;
 	sections: { name: string; models: { id: string; name: string }[] }[];
 	selectedModel: string;
 	searchInput: React.RefObject<HTMLInputElement | null>;
@@ -616,7 +730,10 @@ function MoreModels({
 					aria-label={copy.searchModels}
 				/>
 			</label>
-			<div className="model-picker-model-list">
+			<div
+				className="model-picker-model-list"
+				role={mobile ? "menu" : undefined}
+			>
 				{sections.map((section) => (
 					<section key={section.name} className="model-picker-provider">
 						<h3>{section.name}</h3>
@@ -641,7 +758,7 @@ function MoreModels({
 			</div>
 			<button
 				type="button"
-				role="menuitem"
+				role={mobile ? undefined : "menuitem"}
 				className="model-picker-add-model"
 				onClick={onAdd}
 			>
