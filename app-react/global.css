@@ -2429,7 +2429,7 @@ body {
 	display: block;
 	width: 100%;
 	max-height: 7.25rem;
-	min-height: 1.5rem;
+	min-height: 2.5rem;
 	resize: none;
 	overflow-y: auto;
 	padding: 0.125rem 0 0.25rem;
@@ -3236,6 +3236,7 @@ body {
 		display: none;
 	}
 	.chat-composer textarea {
+		min-height: 1.5rem;
 		font-size: 0.8125rem;
 	}
 	.chat-conversation {
