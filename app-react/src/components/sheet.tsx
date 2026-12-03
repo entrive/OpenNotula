@@ -1,5 +1,6 @@
 import { useIsFocused } from "expo-router/react-navigation";
 import {
+	type CSSProperties,
 	type MouseEvent,
 	type PointerEvent,
 	type ReactNode,
@@ -9,16 +10,24 @@ import {
 
 const easing = "cubic-bezier(0.2, 0.75, 0.25, 1)";
 
+export type DismissSheet = (afterDismiss?: () => void) => void;
+
 export function Sheet({
 	title,
 	titleId,
 	children,
 	onDismiss,
+	className,
+	style,
+	scrollList = false,
 }: {
 	title: string;
 	titleId?: string;
-	children: ReactNode;
+	children: ReactNode | ((dismiss: DismissSheet) => ReactNode);
 	onDismiss: () => void;
+	className?: string;
+	style?: CSSProperties;
+	scrollList?: boolean;
 }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const focused = useIsFocused();
@@ -27,6 +36,7 @@ export function Sheet({
 	const drag = useRef<{
 		pointer: number;
 		start: number;
+		startedAt: number;
 		offset: number;
 	} | null>(null);
 	const dragged = useRef(false);
@@ -36,28 +46,44 @@ export function Sheet({
 		if (!focused || !element) return;
 		dismissing.current = false;
 		element.style.removeProperty("--sheet-drag");
+		element.style.removeProperty("--sheet-list-transform");
+		element.style.removeProperty("--sheet-backdrop-opacity");
 		element.showModal();
 
-		return () => element.close();
-	}, [focused]);
+		if (!scrollList) return () => element.close();
+		const previousOverflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		return () => {
+			element.close();
+			document.body.style.overflow = previousOverflow;
+		};
+	}, [focused, scrollList]);
 
-	function dismiss() {
+	function dismiss(afterDismiss?: () => void) {
 		const element = dialog.current;
 		if (!element || dismissing.current) return;
 		dismissing.current = true;
+		const finish = () => {
+			onDismiss();
+			afterDismiss?.();
+		};
 
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-			onDismiss();
+			finish();
 			return;
 		}
 
 		const sheet = window.matchMedia("(width < 40rem)").matches;
-		const keyframes = sheet
+		const keyframes: Keyframe[] = sheet
 			? [
 					{ transform: getComputedStyle(element).transform },
 					{ transform: "translateY(100%)" },
 				]
 			: [{ opacity: 1 }, { opacity: 0 }];
+		if (scrollList) {
+			keyframes[0]["--sheet-backdrop-opacity"] = backdropOpacity(element);
+			keyframes[1]["--sheet-backdrop-opacity"] = "0";
+		}
 		const exit = element.animate(keyframes, {
 			duration: sheet ? 240 : 160,
 			easing,
@@ -65,7 +91,7 @@ export function Sheet({
 		});
 		void exit.finished.then(
 			() => {
-				if (element.isConnected) onDismiss();
+				if (element.isConnected) finish();
 			},
 			() => {
 				if (element.isConnected) dismissing.current = false;
@@ -87,61 +113,194 @@ export function Sheet({
 		);
 	}
 
-	function startDrag(event: PointerEvent<HTMLButtonElement>) {
+	function startDrag(event: PointerEvent<HTMLElement>) {
 		if (!event.isPrimary || event.button !== 0 || dismissing.current) return;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		dragged.current = false;
 		drag.current = {
 			pointer: event.pointerId,
 			start: event.clientY,
+			startedAt: event.timeStamp,
 			offset: 0,
 		};
 	}
 
-	function moveDrag(event: PointerEvent<HTMLButtonElement>) {
+	function moveDrag(event: PointerEvent<HTMLElement>) {
 		const gesture = drag.current;
 		if (!gesture || gesture.pointer !== event.pointerId) return;
 		gesture.offset = Math.max(0, event.clientY - gesture.start);
 		dragged.current ||= Math.abs(event.clientY - gesture.start) > 8;
-		const element = dialog.current;
-		if (element && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-			element.style.setProperty("--sheet-drag", `${gesture.offset}px`);
-		}
+		showDrag(gesture.offset);
 	}
 
-	function endDrag(event: PointerEvent<HTMLButtonElement>) {
+	function endDrag(event: PointerEvent<HTMLElement>) {
 		const gesture = drag.current;
 		if (!gesture || gesture.pointer !== event.pointerId) return;
 		drag.current = null;
-		if (event.type !== "pointercancel" && gesture.offset >= 72) {
+		finishDrag(
+			gesture.offset,
+			event.timeStamp - gesture.startedAt,
+			event.type === "pointercancel",
+		);
+	}
+
+	function showDrag(offset: number) {
+		const element = dialog.current;
+		if (!element || matchMedia("(prefers-reduced-motion: reduce)").matches)
+			return;
+		if (scrollList) {
+			element.style.setProperty(
+				"--sheet-list-transform",
+				`translateY(${offset}px)`,
+			);
+			element.style.setProperty(
+				"--sheet-backdrop-opacity",
+				String(Math.max(0, 1 - offset / element.offsetHeight)),
+			);
+		} else {
+			element.style.setProperty("--sheet-drag", `${offset}px`);
+		}
+	}
+
+	function backdropOpacity(element: HTMLDialogElement) {
+		return element.style.getPropertyValue("--sheet-backdrop-opacity") || "1";
+	}
+
+	function finishDrag(offset: number, elapsed: number, cancelled: boolean) {
+		const element = dialog.current;
+		if (!element) return;
+		const passed = scrollList
+			? offset > element.offsetHeight * 0.25 ||
+				(offset > 8 && offset / Math.max(1, elapsed) > 0.5)
+			: offset >= 72;
+		if (!cancelled && passed) {
 			dismiss();
 			return;
 		}
 
-		const element = dialog.current;
-		if (!element) return;
 		const transform = getComputedStyle(element).transform;
+		const opacity = backdropOpacity(element);
 		element.style.removeProperty("--sheet-drag");
+		element.style.removeProperty("--sheet-list-transform");
+		element.style.removeProperty("--sheet-backdrop-opacity");
 		if (
 			transform !== "none" &&
 			!matchMedia("(prefers-reduced-motion: reduce)").matches
 		) {
-			element.animate([{ transform }, { transform: "translateY(0)" }], {
+			const frames: Keyframe[] = [
+				{ transform },
+				{ transform: "translateY(0)" },
+			];
+			if (scrollList) {
+				frames[0]["--sheet-backdrop-opacity"] = opacity;
+				frames[1]["--sheet-backdrop-opacity"] = "1";
+			}
+			element.animate(frames, {
 				duration: 180,
 				easing,
 			});
 		}
 	}
 
+	const touchPull = useRef<{
+		x: number;
+		y: number;
+		start: number;
+		offset: number;
+	} | null>(null);
+	const moveListPull = useRef<(event: TouchEvent) => void>(() => {});
+	moveListPull.current = (event) => {
+		const pull = touchPull.current;
+		const touch = event.touches[0];
+		if (!pull || !touch) return;
+		const offset = touch.clientY - pull.y;
+		if (
+			event.touches.length !== 1 ||
+			!event.cancelable ||
+			(pull.offset === 0 &&
+				(offset < 0 || Math.abs(touch.clientX - pull.x) > offset))
+		) {
+			touchPull.current = null;
+			if (pull.offset) finishDrag(pull.offset, 0, true);
+			return;
+		}
+		if (offset < 4 && pull.offset === 0) return;
+		event.preventDefault();
+		pull.offset = Math.max(1, offset);
+		showDrag(pull.offset);
+	};
+	useEffect(() => {
+		const element = dialog.current;
+		if (!scrollList || !element) return;
+		const move = (event: TouchEvent) => moveListPull.current(event);
+		element.addEventListener("touchmove", move, { passive: false });
+		return () => element.removeEventListener("touchmove", move);
+	}, [scrollList]);
+
 	return (
 		<dialog
 			ref={dialog}
-			className="invite-dialog"
+			className={className ? `invite-dialog ${className}` : "invite-dialog"}
+			style={style}
+			aria-modal="true"
 			aria-labelledby={titleId}
 			aria-label={titleId ? undefined : title}
 			onPointerDown={(event) => {
 				outsideDown.current = isBackdropHit(event);
+				if (
+					scrollList &&
+					matchMedia("(width < 40rem)").matches &&
+					(event.target as Element).closest("[data-sheet-drag]")
+				)
+					startDrag(event);
 			}}
+			onPointerMove={scrollList ? moveDrag : undefined}
+			onPointerUp={scrollList ? endDrag : undefined}
+			onPointerCancel={scrollList ? endDrag : undefined}
+			onTouchStart={
+				scrollList
+					? (event) => {
+							const list = (event.target as Element).closest(
+								"[data-sheet-scroll]",
+							);
+							const touch = event.touches[0];
+							if (
+								dismissing.current ||
+								!list ||
+								list.scrollTop > 0 ||
+								!touch ||
+								event.touches.length !== 1 ||
+								!matchMedia("(width < 40rem)").matches
+							)
+								return;
+							touchPull.current = {
+								x: touch.clientX,
+								y: touch.clientY,
+								start: event.timeStamp,
+								offset: 0,
+							};
+						}
+					: undefined
+			}
+			onTouchEnd={
+				scrollList
+					? (event) => {
+							const pull = touchPull.current;
+							touchPull.current = null;
+							if (pull?.offset)
+								finishDrag(pull.offset, event.timeStamp - pull.start, false);
+						}
+					: undefined
+			}
+			onTouchCancel={
+				scrollList
+					? () => {
+							const pull = touchPull.current;
+							touchPull.current = null;
+							if (pull?.offset) finishDrag(pull.offset, 0, true);
+						}
+					: undefined
+			}
 			onClick={(event) => {
 				const hit =
 					outsideDown.current && event.detail > 0 && isBackdropHit(event);
@@ -149,7 +308,10 @@ export function Sheet({
 				if (hit) dismiss();
 			}}
 			onKeyDown={(event) => {
-				if (event.key === "Escape") {
+				if (
+					event.key === "Escape" &&
+					(!scrollList || !event.defaultPrevented)
+				) {
 					event.preventDefault();
 					dismiss();
 				}
@@ -164,16 +326,16 @@ export function Sheet({
 				className="sheet-handle"
 				aria-label={`Close ${title}`}
 				onPointerDown={startDrag}
-				onPointerMove={moveDrag}
-				onPointerUp={endDrag}
-				onPointerCancel={endDrag}
+				onPointerMove={scrollList ? undefined : moveDrag}
+				onPointerUp={scrollList ? undefined : endDrag}
+				onPointerCancel={scrollList ? undefined : endDrag}
 				onClick={(event) => {
 					if (!dragged.current || event.detail === 0) dismiss();
 				}}
 			>
 				<span aria-hidden="true" />
 			</button>
-			{children}
+			{typeof children === "function" ? children(dismiss) : children}
 		</dialog>
 	);
 }

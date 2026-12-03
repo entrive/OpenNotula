@@ -32,11 +32,18 @@ import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import Unplug from "lucide-react-native/icons/unplug";
 import X from "lucide-react-native/icons/x";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { AgentArt } from "../../components/agent-art";
 import { AppText } from "../../components/product";
-import { Sheet } from "../../components/sheet";
+import { type DismissSheet, Sheet } from "../../components/sheet";
 import { formatAttachmentName } from "./attachment-utils";
 import { localPreviewChat } from "./chat-adapter";
 import { chatCopy } from "./chat-copy";
@@ -65,6 +72,7 @@ import { MessageMarkdown } from "./renderers/message-markdown";
 
 const STORAGE_KEY = "meeting-agent:chat-preview:v1";
 const MAX_SIDEBAR_CHATS = 15;
+const ALL_CHATS_VISIBLE_ROWS = 10;
 const PREVIEW_LIMIT = 10 * 1024 * 1024;
 const LARGE_TEXT_LIMIT = 4_000;
 const suggestions = [
@@ -321,13 +329,20 @@ function ConversationMenu({
 	}, [open, placement]);
 
 	useEffect(() => {
-		if (open)
-			menu.current
-				?.querySelector<HTMLElement>("[role='menuitem']")
-				?.focus({ preventScroll: true });
-		else if (wasOpen.current && !skipRestore.current) trigger.current?.focus();
+		const frame = open
+			? requestAnimationFrame(() =>
+					menu.current
+						?.querySelector<HTMLElement>("[role='menuitem']")
+						?.focus({ preventScroll: true }),
+				)
+			: null;
+		if (!open && wasOpen.current && !skipRestore.current)
+			trigger.current?.focus();
 		wasOpen.current = open;
 		skipRestore.current = false;
+		return () => {
+			if (frame !== null) cancelAnimationFrame(frame);
+		};
 	}, [open]);
 
 	useEffect(() => {
@@ -437,7 +452,7 @@ function ConversationMenu({
 							{copy.delete}
 						</button>
 					</div>,
-					document.body,
+					root.current?.closest("dialog") ?? document.body,
 				)}
 		</div>
 	);
@@ -825,7 +840,6 @@ export function AppShell() {
 	const filePicker = useRef<HTMLInputElement>(null);
 	const list = useRef<LegendListRef>(null);
 	const previewDialog = useRef<HTMLElement>(null);
-	const allChatsDialog = useRef<HTMLElement>(null);
 	const allChatsSearch = useRef<HTMLInputElement>(null);
 	const allChatsTrigger = useRef<HTMLButtonElement>(null);
 	const sidebarToggle = useRef<HTMLButtonElement>(null);
@@ -978,45 +992,16 @@ export function AppShell() {
 
 	useEffect(() => {
 		if (!allChatsOpen) return;
-		const previousOverflow = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
-		const focusable = allChatsDialog.current?.querySelectorAll<HTMLElement>(
-			"input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex='-1'])",
-		);
-		const focusFrame = requestAnimationFrame(() =>
-			allChatsSearch.current?.focus(),
-		);
-		function containFocus(event: KeyboardEvent) {
-			if (event.key === "Escape") {
-				if ((event.target as HTMLElement).closest(".conversation-menu")) return;
-				event.preventDefault();
-				setAllChatsOpen(false);
-				return;
-			}
-			if (event.key !== "Tab" || !focusable?.length) return;
-			if (!allChatsDialog.current?.contains(document.activeElement)) {
-				event.preventDefault();
+		const focusFrame = requestAnimationFrame(() => {
+			if (matchMedia("(width >= 40rem)").matches)
 				allChatsSearch.current?.focus();
-				return;
-			}
-			const first = focusable[0];
-			const last = focusable[focusable.length - 1];
-			if (event.shiftKey && document.activeElement === first) {
-				event.preventDefault();
-				last.focus();
-			} else if (!event.shiftKey && document.activeElement === last) {
-				event.preventDefault();
-				first.focus();
-			}
-		}
-		window.addEventListener("keydown", containFocus);
+		});
 		return () => {
 			cancelAnimationFrame(focusFrame);
-			window.removeEventListener("keydown", containFocus);
-			document.body.style.overflow = previousOverflow;
 			requestAnimationFrame(() => {
 				const trigger = allChatsTrigger.current;
-				if (trigger && !trigger.closest("[inert]")) trigger.focus();
+				if (trigger && !trigger.closest("[inert]"))
+					trigger.focus({ preventScroll: true });
 			});
 		};
 	}, [allChatsOpen]);
@@ -1031,7 +1016,8 @@ export function AppShell() {
 				event.preventDefault();
 				document.querySelector<HTMLInputElement>(".chat-search input")?.focus();
 			}
-			if (event.key === "Escape" && sidebarOpen) setSidebarOpen(false);
+			if (event.key === "Escape" && sidebarOpen && !event.defaultPrevented)
+				setSidebarOpen(false);
 		}
 		window.addEventListener("keydown", handleKeys);
 		return () => {
@@ -1176,14 +1162,14 @@ export function AppShell() {
 		setActiveId(conversation.id);
 		setVisibleMessageCount(50);
 		setAtLatest(true);
-		if (fromAllChats) setAllChatsOpen(false);
 		if (!fromAllChats || isMobileLayout) setSidebarOpen(false);
 	}
 
 	function renderConversationItem(
 		conversation: ChatConversation,
-		fromAllChats = false,
+		dismiss?: DismissSheet,
 	) {
+		const fromAllChats = Boolean(dismiss);
 		const menuKey = `${conversation.id}:${fromAllChats ? "all-chats" : "sidebar"}`;
 		return (
 			<li
@@ -1215,7 +1201,8 @@ export function AppShell() {
 							suppressNextClickId.current = null;
 							return;
 						}
-						openConversation(conversation, fromAllChats);
+						if (dismiss) dismiss(() => openConversation(conversation, true));
+						else openConversation(conversation);
 					}}
 					title={getConversationTitle(conversation)}
 				>
@@ -2399,56 +2386,66 @@ export function AppShell() {
 				)}
 			</main>
 			{allChatsOpen && (
-				<div className="chat-preview-overlay">
-					<button
-						type="button"
-						className="chat-preview-dismiss"
-						aria-label={copy.cancel}
-						tabIndex={-1}
-						onClick={() => setAllChatsOpen(false)}
-					/>
-					<section
-						ref={allChatsDialog}
-						className="chat-file-preview chat-all-chats-dialog"
-						role="dialog"
-						aria-modal="true"
-						aria-labelledby="all-chats-title"
-					>
-						<header>
-							<h2 id="all-chats-title">{copy.allChats}</h2>
-							<button
-								type="button"
-								aria-label={copy.cancel}
-								onClick={() => setAllChatsOpen(false)}
+				<Sheet
+					title={copy.allChats}
+					titleId="all-chats-title"
+					className="chat-file-preview chat-all-chats-dialog"
+					scrollList
+					style={
+						{
+							"--all-chats-visible-rows": ALL_CHATS_VISIBLE_ROWS,
+							"--all-chats-open-rows": Math.min(
+								ALL_CHATS_VISIBLE_ROWS,
+								allSidebarConversations.length,
+							),
+						} as CSSProperties
+					}
+					onDismiss={() => setAllChatsOpen(false)}
+				>
+					{(dismiss) => (
+						<>
+							<header data-sheet-drag>
+								<h2 id="all-chats-title">{copy.allChats}</h2>
+								<button
+									type="button"
+									aria-label={language === "id" ? "Tutup" : "Close"}
+									onClick={() => dismiss()}
+								>
+									<X size={19} />
+								</button>
+							</header>
+							<div className="chat-search-wrap chat-all-chats-search">
+								<ChatSearch
+									inputRef={allChatsSearch}
+									value={allChatsQuery}
+									onValueChange={setAllChatsQuery}
+									placeholder={copy.searchChats}
+								/>
+							</div>
+							<ul
+								className="chat-all-chats-list"
+								aria-label={copy.allChats}
+								data-sheet-scroll
+								data-overflow={
+									allChatsMatches.length > ALL_CHATS_VISIBLE_ROWS
+										? ""
+										: undefined
+								}
+								onScroll={() => {
+									cancelLongPress();
+									if (activeActionItemId) setActiveActionItemId(null);
+								}}
 							>
-								<X size={19} />
-							</button>
-						</header>
-						<div className="chat-search-wrap chat-all-chats-search">
-							<ChatSearch
-								inputRef={allChatsSearch}
-								value={allChatsQuery}
-								onValueChange={setAllChatsQuery}
-								placeholder={copy.searchChats}
-							/>
-						</div>
-						<ul
-							className="chat-all-chats-list"
-							aria-label={copy.allChats}
-							onScroll={() => {
-								cancelLongPress();
-								if (activeActionItemId) setActiveActionItemId(null);
-							}}
-						>
-							{allChatsMatches.map((conversation) =>
-								renderConversationItem(conversation, true),
-							)}
-							{!allChatsMatches.length && (
-								<li className="chat-all-chats-empty">{copy.noChatsFound}</li>
-							)}
-						</ul>
-					</section>
-				</div>
+								{allChatsMatches.map((conversation) =>
+									renderConversationItem(conversation, dismiss),
+								)}
+								{!allChatsMatches.length && (
+									<li className="chat-all-chats-empty">{copy.noChatsFound}</li>
+								)}
+							</ul>
+						</>
+					)}
+				</Sheet>
 			)}
 			{previewAttachment && (
 				<div className="chat-preview-overlay">
