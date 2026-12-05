@@ -10,6 +10,7 @@ import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import Zap from "lucide-react-native/icons/zap";
 import {
+	Fragment,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -121,6 +122,9 @@ export function ChatModelSelect({
 	const restoreTriggerFocus = useRef(false);
 	const mainPanel = useRef<HTMLDivElement>(null);
 	const mobileDialog = useRef<HTMLDialogElement>(null);
+	const lastSheetHeight = useRef<number | null>(null);
+	const lastPanelKey = useRef<string | null>(null);
+	const heightAnimation = useRef<Animation | null>(null);
 	const flyoutPanelRef = useRef<HTMLDivElement>(null);
 	const searchInput = useRef<HTMLInputElement>(null);
 	const rowRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -148,10 +152,12 @@ export function ChatModelSelect({
 		return [
 			{
 				name: "DeepSeek",
+				isUser: false,
 				models: [{ id: "deepseek-v4-1", name: "DeepSeek V4-1" }],
 			},
 			...Array.from(grouped, ([name, models]) => ({
 				name,
+				isUser: true,
 				models: models.map((model) => ({
 					id: modelKey(model),
 					name: model.modelId,
@@ -315,6 +321,70 @@ export function ChatModelSelect({
 			window.removeEventListener("resize", fitVisibleViewport);
 		};
 	}, [open, mobile]);
+	useEffect(() => {
+		const dialog = mobileDialog.current;
+		if (!open || !mobile || !dialog || typeof ResizeObserver === "undefined")
+			return;
+		const observer = new ResizeObserver(() => {
+			if (!heightAnimation.current) {
+				lastSheetHeight.current = dialog.getBoundingClientRect().height;
+			}
+		});
+		observer.observe(dialog);
+		return () => observer.disconnect();
+	}, [open, mobile]);
+	const panelLayoutKey = `${flyout ?? "main"}:${filteredSections
+		.map((section) => `${section.name}:${section.models.length}`)
+		.join(",")}`;
+	useLayoutEffect(() => {
+		const dialog = mobileDialog.current;
+		if (!open || !mobile || !dialog) {
+			lastSheetHeight.current = null;
+			lastPanelKey.current = null;
+			heightAnimation.current?.cancel();
+			heightAnimation.current = null;
+			return;
+		}
+		if (lastPanelKey.current === panelLayoutKey) return;
+		lastPanelKey.current = panelLayoutKey;
+		const prefersReduced = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		const fromHeight = heightAnimation.current
+			? dialog.getBoundingClientRect().height
+			: lastSheetHeight.current;
+		heightAnimation.current?.cancel();
+		heightAnimation.current = null;
+		const toHeight = dialog.getBoundingClientRect().height;
+		lastSheetHeight.current = toHeight;
+		if (
+			prefersReduced ||
+			fromHeight === null ||
+			fromHeight <= 0 ||
+			Math.abs(toHeight - fromHeight) <= 1
+		) {
+			return;
+		}
+		const anim = dialog.animate(
+			[
+				{ blockSize: `${fromHeight}px`, overflow: "hidden" },
+				{ blockSize: `${toHeight}px`, overflow: "hidden" },
+			],
+			{
+				duration: 200,
+				easing: "cubic-bezier(0.2, 0.75, 0.25, 1)",
+			},
+		);
+		heightAnimation.current = anim;
+		const clear = () => {
+			if (heightAnimation.current === anim) {
+				heightAnimation.current = null;
+				lastSheetHeight.current = dialog.getBoundingClientRect().height;
+			}
+		};
+		anim.addEventListener("finish", clear, { once: true });
+		anim.addEventListener("cancel", clear, { once: true });
+	}, [open, mobile, panelLayoutKey]);
 	useEffect(() => {
 		const valid = new Set([
 			...builtInModels.map((model) => model.id),
@@ -684,28 +754,30 @@ function EffortOptions({
 			<p>{copy.effortDescription}</p>
 			<hr />
 			{efforts.map((item) => (
-				<button
-					key={item}
-					type="button"
-					role="menuitemradio"
-					aria-checked={item === effort}
-					onClick={() => onChoose(item)}
-					className={`model-picker-effort${item === effort ? " is-selected" : ""}`}
-				>
-					<span>{getEffortLabel(copy, item)}</span>
-					{item === "medium" && (
-						<small className="model-picker-badge">{copy.recommended}</small>
-					)}
-					{item === "max" && (
-						<small className="model-picker-badge is-warning">
-							<TriangleAlert size={14} />
-							{copy.highLimitUsage}
-						</small>
-					)}
-					{item === effort && (
-						<Check size={19} className="model-picker-effort-check" />
-					)}
-				</button>
+				<Fragment key={item}>
+					{mobile && item === "max" && <hr />}
+					<button
+						type="button"
+						role="menuitemradio"
+						aria-checked={item === effort}
+						onClick={() => onChoose(item)}
+						className={`model-picker-effort${item === effort ? " is-selected" : ""}`}
+					>
+						<span>{getEffortLabel(copy, item)}</span>
+						{item === "medium" && (
+							<small className="model-picker-badge">{copy.recommended}</small>
+						)}
+						{item === "max" && (
+							<small className="model-picker-badge is-warning">
+								<TriangleAlert size={14} />
+								{copy.highLimitUsage}
+							</small>
+						)}
+						{item === effort && (
+							<Check size={19} className="model-picker-effort-check" />
+						)}
+					</button>
+				</Fragment>
 			))}
 		</div>
 	);
@@ -724,7 +796,11 @@ function MoreModels({
 }: {
 	copy: ModelCopy;
 	mobile?: boolean;
-	sections: { name: string; models: { id: string; name: string }[] }[];
+	sections: {
+		name: string;
+		isUser?: boolean;
+		models: { id: string; name: string }[];
+	}[];
 	selectedModel: string;
 	searchInput: React.RefObject<HTMLInputElement | null>;
 	query: string;
@@ -732,25 +808,77 @@ function MoreModels({
 	onChoose: (modelId: string) => void;
 	onAdd: () => void;
 }) {
+	const listRef = useRef<HTMLDivElement>(null);
+	const [scrolled, setScrolled] = useState(false);
+	const modelCount = sections.reduce(
+		(count, section) => count + section.models.length,
+		0,
+	);
+
+	useEffect(() => {
+		if (!mobile) return;
+		const list = listRef.current;
+		if (!list) return;
+		if (query || modelCount >= 0) setScrolled(list.scrollTop > 0);
+	}, [mobile, modelCount, query]);
+
+	const searchField = (
+		<label className="chat-search model-picker-search">
+			<Search size={17} aria-hidden />
+			<input
+				ref={searchInput}
+				value={query}
+				onChange={(event) => setQuery(event.currentTarget.value)}
+				placeholder={copy.searchModels}
+				aria-label={copy.searchModels}
+			/>
+		</label>
+	);
+
+	const addModelButton = (
+		<button
+			type="button"
+			role={mobile ? undefined : "menuitem"}
+			className="model-picker-add-model"
+			onClick={onAdd}
+		>
+			<span className="model-picker-add-icon">
+				<Plus size={23} />
+			</span>
+			<span>
+				<strong>{copy.addOwnModel}</strong>
+				<small>{copy.openSettingsModels}</small>
+			</span>
+			<ChevronRight size={18} />
+		</button>
+	);
+
 	return (
-		<div className="model-picker-more-models">
-			<label className="chat-search model-picker-search">
-				<Search size={17} aria-hidden />
-				<input
-					ref={searchInput}
-					value={query}
-					onChange={(event) => setQuery(event.currentTarget.value)}
-					placeholder={copy.searchModels}
-					aria-label={copy.searchModels}
-				/>
-			</label>
+		<div
+			className="model-picker-more-models"
+			data-scrolled={mobile && scrolled ? "true" : undefined}
+		>
+			{mobile ? (
+				<div className="model-picker-search-wrap">{searchField}</div>
+			) : (
+				searchField
+			)}
 			<div
+				ref={listRef}
 				className="model-picker-model-list"
 				data-sheet-scroll={mobile ? "" : undefined}
 				role={mobile ? "menu" : undefined}
+				onScroll={
+					mobile
+						? (event) => setScrolled(event.currentTarget.scrollTop > 0)
+						: undefined
+				}
 			>
 				{sections.map((section) => (
-					<section key={section.name} className="model-picker-provider">
+					<section
+						key={section.name}
+						className={`model-picker-provider${mobile && section.isUser ? " is-user-section" : ""}`}
+					>
 						<h3>{section.name}</h3>
 						{section.models.map((model) => (
 							<button
@@ -771,21 +899,14 @@ function MoreModels({
 					<p className="model-picker-no-results">{copy.noModelsFound}</p>
 				)}
 			</div>
-			<button
-				type="button"
-				role={mobile ? undefined : "menuitem"}
-				className="model-picker-add-model"
-				onClick={onAdd}
-			>
-				<span className="model-picker-add-icon">
-					<Plus size={23} />
-				</span>
-				<span>
-					<strong>{copy.addOwnModel}</strong>
-					<small>{copy.openSettingsModels}</small>
-				</span>
-				<ChevronRight size={18} />
-			</button>
+			{mobile ? (
+				<div className="model-picker-footer">
+					<hr />
+					{addModelButton}
+				</div>
+			) : (
+				addModelButton
+			)}
 		</div>
 	);
 }
