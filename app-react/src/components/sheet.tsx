@@ -1,9 +1,11 @@
 import { useIsFocused } from "expo-router/react-navigation";
 import {
 	type CSSProperties,
+	type KeyboardEvent,
 	type MouseEvent,
 	type PointerEvent,
 	type ReactNode,
+	type RefObject,
 	useEffect,
 	useRef,
 } from "react";
@@ -20,6 +22,10 @@ export function Sheet({
 	className,
 	style,
 	scrollList = false,
+	dialogRef,
+	onBack,
+	onKeyDown,
+	exitDuration = 240,
 }: {
 	title: string;
 	titleId?: string;
@@ -28,8 +34,13 @@ export function Sheet({
 	className?: string;
 	style?: CSSProperties;
 	scrollList?: boolean;
+	dialogRef?: RefObject<HTMLDialogElement | null>;
+	onBack?: () => boolean;
+	onKeyDown?: (event: KeyboardEvent<HTMLDialogElement>) => void;
+	exitDuration?: number;
 }) {
-	const dialog = useRef<HTMLDialogElement>(null);
+	const internalDialog = useRef<HTMLDialogElement>(null);
+	const dialog = dialogRef ?? internalDialog;
 	const focused = useIsFocused();
 	const dismissing = useRef(false);
 	const outsideDown = useRef(false);
@@ -48,16 +59,19 @@ export function Sheet({
 		element.style.removeProperty("--sheet-drag");
 		element.style.removeProperty("--sheet-list-transform");
 		element.style.removeProperty("--sheet-backdrop-opacity");
-		element.showModal();
-
-		if (!scrollList) return () => element.close();
 		const previousOverflow = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
+		if (scrollList) document.body.style.overflow = "hidden";
+		element.showModal();
+		// Let native focus settle before moving the handle outside the viewport.
+		if (scrollList) element.setAttribute("data-sheet-ready", "");
 		return () => {
 			element.close();
-			document.body.style.overflow = previousOverflow;
+			if (scrollList) {
+				element.removeAttribute("data-sheet-ready");
+				document.body.style.overflow = previousOverflow;
+			}
 		};
-	}, [focused, scrollList]);
+	}, [dialog, focused, scrollList]);
 
 	function dismiss(afterDismiss?: () => void) {
 		const element = dialog.current;
@@ -85,7 +99,7 @@ export function Sheet({
 			keyframes[1]["--sheet-backdrop-opacity"] = "0";
 		}
 		const exit = element.animate(keyframes, {
-			duration: sheet ? 240 : 160,
+			duration: sheet ? exitDuration : 160,
 			easing,
 			fill: "forwards",
 		});
@@ -235,7 +249,7 @@ export function Sheet({
 		const move = (event: TouchEvent) => moveListPull.current(event);
 		element.addEventListener("touchmove", move, { passive: false });
 		return () => element.removeEventListener("touchmove", move);
-	}, [scrollList]);
+	}, [dialog, scrollList]);
 
 	return (
 		<dialog
@@ -268,6 +282,7 @@ export function Sheet({
 								dismissing.current ||
 								!list ||
 								list.scrollTop > 0 ||
+								event.currentTarget.scrollTop > 0 ||
 								!touch ||
 								event.touches.length !== 1 ||
 								!matchMedia("(width < 40rem)").matches
@@ -308,17 +323,18 @@ export function Sheet({
 				if (hit) dismiss();
 			}}
 			onKeyDown={(event) => {
+				onKeyDown?.(event);
 				if (
 					event.key === "Escape" &&
 					(!scrollList || !event.defaultPrevented)
 				) {
 					event.preventDefault();
-					dismiss();
+					if (!onBack?.()) dismiss();
 				}
 			}}
 			onCancel={(event) => {
 				event.preventDefault();
-				dismiss();
+				if (!onBack?.()) dismiss();
 			}}
 		>
 			<button
