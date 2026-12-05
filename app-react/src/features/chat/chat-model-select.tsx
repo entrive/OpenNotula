@@ -38,8 +38,8 @@ const builtInModels = [
 		icon: Layers,
 	},
 	{
-		id: "notula-fast",
-		name: "Notula Fast",
+		id: "notula",
+		name: "Notula",
 		descriptionKey: "modelFastDescription",
 		icon: Zap,
 	},
@@ -193,7 +193,7 @@ export function ChatModelSelect({
 		return "Notula Lite";
 	}, [modelSections, preference.modelId]);
 	const triggerLabel =
-		preference.modelId === "notula-lite" || preference.modelId === "notula-fast"
+		preference.modelId === "notula-lite" || preference.modelId === "notula"
 			? `${preference.modelId === "notula-lite" ? "Notula-Lite" : selectedLabel} ${getEffortLabel(copy, preference.effort)}`
 			: selectedLabel;
 
