@@ -2324,19 +2324,45 @@ body {
 	gap: 1.5rem;
 	min-inline-size: 0;
 }
+.chat-topbar-title-wrap {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	min-inline-size: 0;
+	transition: opacity 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.chat-topbar-title-wrap.is-hidden-mode {
+	opacity: 0;
+	pointer-events: none;
+}
 .chat-sidebar-toggle {
 	border: 1px solid var(--app-divider);
 	border-radius: 0.75rem;
 }
 .chat-mode-switch {
-	position: static;
+	position: relative;
 	justify-self: center;
 	gap: 0.125rem;
 	padding: 0.125rem;
 	border-radius: 999px;
 	background: var(--app-sheet);
 }
+.chat-mode-indicator {
+	position: absolute;
+	inset-block: 0.125rem;
+	inset-inline-start: 0;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--app-link-ink) 12%, transparent);
+	pointer-events: none;
+}
+.chat-mode-indicator[data-ready="true"] {
+	transition:
+		transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+		inline-size 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
 .chat-mode-switch button {
+	position: relative;
+	z-index: 1;
 	justify-content: center;
 	gap: 0.5rem;
 	min-block-size: 2.5rem;
@@ -2346,9 +2372,9 @@ body {
 	background: transparent;
 	color: var(--app-secondary-ink);
 	cursor: pointer;
+	transition: color 200ms ease;
 }
 .chat-mode-switch button.selected {
-	background: color-mix(in srgb, var(--app-link-ink) 12%, transparent);
 	color: var(--app-link-ink);
 }
 .chat-topbar-end {
@@ -2384,26 +2410,93 @@ body {
 	border-radius: 0.5rem;
 	cursor: pointer;
 }
-.chat-empty-state {
+.chat-stage-host {
+	position: relative;
 	display: flex;
-	flex: 1;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+	overflow: hidden;
+}
+.chat-stage {
+	--meet-col-max: 570px;
+	--meet-orb-size: 9rem;
+	--meet-orb-glow: 0 0 40px
+		color-mix(in srgb, var(--app-brand) 35%, transparent);
+	--meet-heading-size: 2.5rem;
+	--meet-heading-lh: 3rem;
+	--meet-heading-gap: 1.5rem;
+	--meet-list-gap: 2rem;
+	--meet-card-gap: 0.75rem;
+	--meet-card-h: 5.125rem;
+	--meet-card-radius: 0.875rem;
+	--meet-icon-size: 3rem;
+	--meet-chevron-size: 1.375rem;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+.chat-stage.is-standalone {
+	position: relative;
+	z-index: 1;
+}
+.chat-stage.is-standalone.is-crossfading-out {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.chat-stage-scroll {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	overscroll-behavior: contain;
+}
+.chat-stage.is-morphing .chat-stage-scroll {
+	overflow-y: hidden;
+}
+.chat-stage-inner {
+	display: flex;
+	flex: 1 0 auto;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
-	min-block-size: 0;
-	padding: 0 1.25rem 2rem;
+	inline-size: 100%;
 	text-align: center;
 }
-.chat-empty-agent {
+.chat-stage.is-chat .chat-stage-inner {
+	justify-content: center;
+	padding: 0 1.25rem 2rem;
+}
+.chat-stage.is-meet .chat-stage-inner {
+	justify-content: flex-start;
+	max-inline-size: calc(var(--meet-col-max) + 3rem);
+	margin-inline: auto;
+	padding: 3rem 1.5rem 2.5rem;
+}
+.chat-stage-orb {
+	container-type: inline-size;
 	display: grid;
+	flex: 0 0 auto;
 	place-items: center;
 	inline-size: 7rem;
 	block-size: 7rem;
-	margin-block-end: 1.25rem;
 	border-radius: 50%;
 	background: var(--app-brand);
+	box-shadow: 0 0 40px transparent;
+	transform-origin: center;
 }
-.chat-empty-agent .agent-art {
+.chat-stage.is-meet .chat-stage-orb {
+	inline-size: var(--meet-orb-size);
+	block-size: var(--meet-orb-size);
+	box-shadow: var(--meet-orb-glow);
+}
+.chat-stage-orb .agent-art {
 	inline-size: 100%;
 	block-size: 100%;
 	min-block-size: 0;
@@ -2411,23 +2504,57 @@ body {
 	border-radius: inherit;
 	background: transparent;
 }
-.chat-empty-agent .agent-eyes {
-	gap: 0.5rem;
+.chat-stage-orb .agent-eyes {
+	gap: 7.15cqw;
 }
-.chat-shell .chat-empty-agent .agent-eyes span {
-	inline-size: 0.6875rem;
-	block-size: 1.45rem;
+.chat-shell .chat-stage-orb .agent-eyes span {
+	inline-size: 9.8cqw;
+	block-size: 20.7cqw;
 }
-.chat-empty-state h1 {
+.chat-stage-heading {
+	position: relative;
+	display: grid;
+	place-items: center;
+	inline-size: 100%;
+	margin-block-start: 1.25rem;
+}
+.chat-stage.is-meet .chat-stage-heading {
+	margin-block-start: var(--meet-heading-gap);
+}
+.chat-stage-title {
 	margin: 0;
+	letter-spacing: -0.025em;
+	text-align: center;
+}
+.chat-stage-title.is-chat {
 	font:
 		1.5rem / 1.3 Inter_600SemiBold,
 		system-ui,
 		sans-serif;
-	letter-spacing: -0.025em;
 }
-.chat-empty-state h1:focus {
+.chat-stage-title.is-meet {
+	font:
+		var(--meet-heading-size) / var(--meet-heading-lh) Inter_700Bold,
+		system-ui,
+		sans-serif;
+}
+.chat-stage-title:not(.is-active) {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline: 0;
+	transform: translateY(-50%);
+	opacity: 0;
+	pointer-events: none;
+}
+.chat-stage-title:focus {
 	outline: none;
+}
+.chat-stage-body {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	inline-size: 100%;
 }
 .chat-suggestions {
 	display: flex;
@@ -2435,6 +2562,13 @@ body {
 	justify-content: center;
 	gap: 0.5rem;
 	margin-block-start: 2rem;
+}
+.chat-suggestions.is-exiting {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	margin-block-start: 0;
+	pointer-events: none;
 }
 .chat-suggestions button {
 	display: inline-flex;
@@ -2454,9 +2588,137 @@ body {
 .chat-suggestions button:focus-visible {
 	background: color-mix(in srgb, var(--app-control) 72%, var(--app-divider));
 }
+.chat-meet-options-wrap {
+	inline-size: 100%;
+	margin-block-start: var(--meet-list-gap);
+}
+.chat-meet-options-wrap.is-exiting {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	margin-block-start: 0;
+	pointer-events: none;
+}
+.chat-meet-options {
+	display: flex;
+	flex-direction: column;
+	gap: var(--meet-card-gap);
+	inline-size: 100%;
+}
+.chat-meet-option {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	inline-size: 100%;
+	min-block-size: var(--meet-card-h);
+	padding: 0.875rem 1.5rem 0.875rem 1.25rem;
+	border: 1px solid var(--app-divider);
+	border-radius: var(--meet-card-radius);
+	background: var(--app-sheet);
+	box-shadow: 0 1px 3px color-mix(in srgb, #000 5%, transparent);
+	color: var(--app-ink);
+	text-align: start;
+	cursor: pointer;
+	transition:
+		transform 160ms cubic-bezier(0.32, 0.72, 0, 1),
+		border-color 160ms ease,
+		box-shadow 160ms ease,
+		background-color 160ms ease;
+}
+.chat-meet-option:hover {
+	border-color: color-mix(in srgb, var(--app-ink) 20%, var(--app-divider));
+	box-shadow: 0 4px 12px color-mix(in srgb, #000 7%, transparent);
+	transform: translateY(-1px);
+}
+.chat-meet-option:active {
+	transform: scale(0.99);
+}
+.chat-meet-option:focus-visible {
+	outline: 2px solid var(--app-link-ink);
+	outline-offset: 2px;
+}
+.chat-meet-option-icon {
+	display: grid;
+	flex: 0 0 var(--meet-icon-size);
+	place-items: center;
+	inline-size: var(--meet-icon-size);
+	block-size: var(--meet-icon-size);
+}
+.chat-meet-option-icon svg {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+}
+.chat-meet-option-copy {
+	display: grid;
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	gap: 0.125rem;
+}
+.chat-meet-option-title {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	min-inline-size: 0;
+}
+.chat-meet-option-title strong {
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.25;
+	letter-spacing: -0.015em;
+}
+.chat-meet-badge {
+	display: inline-flex;
+	align-items: center;
+	block-size: 1.375rem;
+	padding: 0 0.5rem;
+	border-radius: 0.5rem;
+	background: var(--app-brand);
+	color: var(--app-on-action);
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+.chat-meet-option-desc {
+	color: var(--app-secondary-ink);
+	font-size: 1rem;
+	line-height: 1.35;
+}
+.chat-meet-option-chevron {
+	flex: 0 0 auto;
+	margin-inline-start: auto;
+	inline-size: var(--meet-chevron-size);
+	block-size: var(--meet-chevron-size);
+	color: var(--app-secondary-ink);
+}
+.chat-conversation.is-inactive-panel {
+	position: absolute;
+	inset: 0;
+	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
+}
+.chat-conversation.is-crossfading-out {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
 .chat-composer-wrap {
 	flex: 0 0 auto;
 	padding: 0 1rem max(1rem, env(safe-area-inset-bottom));
+}
+.chat-composer-wrap.is-exiting {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline: 0;
+	z-index: 2;
+	pointer-events: none;
+}
+.chat-composer-wrap.is-hidden {
+	display: none;
 }
 .chat-composer {
 	display: grid;
@@ -3907,15 +4169,6 @@ body {
 	overflow-x: auto;
 	text-align: center;
 }
-.chat-meet-placeholder {
-	display: grid;
-	flex: 1;
-	place-content: center;
-	justify-items: center;
-	gap: 0.5rem;
-	padding: 2rem;
-	text-align: center;
-}
 .chat-toast {
 	position: absolute;
 	z-index: 8;
@@ -4381,16 +4634,18 @@ body {
 		inline-size: 2.125rem;
 		block-size: 2.125rem;
 	}
-	.chat-empty-state {
+	.chat-stage.is-chat .chat-stage-inner {
 		justify-content: center;
 		padding: 0.25rem 1rem 2rem;
 	}
-	.chat-empty-agent {
+	.chat-stage.is-chat .chat-stage-orb {
 		inline-size: 6.25rem;
 		block-size: 6.25rem;
-		margin-block-end: 1.125rem;
 	}
-	.chat-empty-state h1 {
+	.chat-stage-heading {
+		margin-block-start: 1.125rem;
+	}
+	.chat-stage-title.is-chat {
 		font-size: 1.125rem;
 	}
 	.chat-suggestions {
@@ -4409,6 +4664,56 @@ body {
 	}
 	.chat-suggestions button:active {
 		background: var(--app-control);
+	}
+	@media (width < 640px) {
+		.chat-stage {
+			--meet-orb-size: 8.5rem;
+			--meet-orb-glow: 0 0 32px
+				color-mix(in srgb, var(--app-brand) 30%, transparent);
+			--meet-heading-size: 1.5625rem;
+			--meet-heading-lh: 1.9375rem;
+			--meet-heading-gap: 1.125rem;
+			--meet-list-gap: clamp(2rem, 5dvh, 2.75rem);
+			--meet-card-gap: 0.5rem;
+			--meet-card-h: 4rem;
+			--meet-icon-size: 2.25rem;
+			--meet-chevron-size: 1.125rem;
+		}
+		.chat-stage.is-meet .chat-stage-inner {
+			max-inline-size: none;
+			padding: clamp(3rem, 9dvh, 4.75rem) clamp(1.5rem, 10vw, 2.5rem)
+				max(2rem, env(safe-area-inset-bottom));
+		}
+		.chat-meet-option {
+			inline-size: calc(100% + 1.5rem);
+			margin-inline: -0.75rem;
+			padding: 0.5rem 0.75rem;
+			border: 0;
+			border-radius: 0.75rem;
+			background: transparent;
+			box-shadow: none;
+		}
+		.chat-meet-option:hover {
+			border-color: transparent;
+			box-shadow: none;
+			transform: none;
+		}
+		.chat-meet-option:active {
+			background: color-mix(in srgb, var(--app-ink) 8%, transparent);
+			transform: none;
+		}
+		.chat-meet-option-title strong {
+			font-size: 0.9375rem;
+		}
+		.chat-meet-badge {
+			block-size: 1.25rem;
+			padding: 0 0.4375rem;
+			border-radius: 0.4375rem;
+			font-size: 0.6875rem;
+		}
+		.chat-meet-option-desc {
+			font-size: 0.75rem;
+		}
 	}
 	.chat-composer-wrap {
 		padding-inline: 0.625rem;
@@ -4445,6 +4750,18 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.chat-topbar-title-wrap {
+		transition: none;
+	}
+	.chat-mode-indicator[data-ready="true"] {
+		transition: none;
+	}
+	.chat-mode-switch button {
+		transition: none;
+	}
+	.chat-meet-option {
+		transition: none;
+	}
 	.chat-sidebar {
 		transition: none;
 	}

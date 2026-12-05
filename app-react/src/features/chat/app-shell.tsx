@@ -40,13 +40,23 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { AgentArt } from "../../components/agent-art";
-import { AppText } from "../../components/product";
+import {
+	MEETING_INVITE_PLATFORMS,
+	type MeetingInvitePlatform,
+	MeetingInviteSheet,
+} from "../../components/meeting-invite-sheet";
 import { type DismissSheet, Sheet } from "../../components/sheet";
 import { formatAttachmentName } from "./attachment-utils";
 import { localPreviewChat } from "./chat-adapter";
 import { chatCopy } from "./chat-copy";
+import {
+	ChatMeetStage,
+	MEET_HEADING,
+	type MeetingOption,
+	MeetOptionsList,
+} from "./chat-meet-stage";
 import {
 	ChatModelSelect,
 	type ModelEffort,
@@ -802,6 +812,10 @@ export function AppShell() {
 	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 	const [isMobileLayout, setIsMobileLayout] = useState(false);
 	const [mode, setMode] = useState<"chat" | "meet">("chat");
+	const [isMorphing, setIsMorphing] = useState(false);
+	const [isCrossfading, setIsCrossfading] = useState(false);
+	const [invitePlatform, setInvitePlatform] =
+		useState<MeetingInvitePlatform | null>(null);
 	const [modelPreference, setModelPreference] =
 		useState<ModelPreference>(readModelPreference);
 	const [atLatest, setAtLatest] = useState(true);
@@ -845,6 +859,25 @@ export function AppShell() {
 	const sidebarToggle = useRef<HTMLButtonElement>(null);
 	const previousFocus = useRef<HTMLElement | null>(null);
 	const abort = useRef<AbortController | null>(null);
+	const stageScrollRef = useRef<HTMLDivElement>(null);
+	const orbRef = useRef<HTMLDivElement>(null);
+	const headingWrapRef = useRef<HTMLDivElement>(null);
+	const chatHeadingRef = useRef<HTMLHeadingElement>(null);
+	const meetHeadingRef = useRef<HTMLHeadingElement>(null);
+	const suggestionsRef = useRef<HTMLDivElement>(null);
+	const meetOptionsRef = useRef<HTMLDivElement>(null);
+	const composerWrapRef = useRef<HTMLDivElement>(null);
+	const conversationSectionRef = useRef<HTMLElement>(null);
+	const meetStandaloneRef = useRef<HTMLElement>(null);
+	const tablistRef = useRef<HTMLDivElement>(null);
+	const chatTabRef = useRef<HTMLButtonElement>(null);
+	const meetTabRef = useRef<HTMLButtonElement>(null);
+	const tabIndicatorRef = useRef<HTMLSpanElement>(null);
+	const tabIndicatorReady = useRef(false);
+	const activeAnimationsRef = useRef<
+		{ anim: Animation; element: HTMLElement }[]
+	>([]);
+	const transitionGenRef = useRef(0);
 	const fileUrls = useRef(new Set<string>());
 	const recognitionRef = useRef<{ stop: () => void } | null>(null);
 	const touchStartX = useRef(0);
@@ -912,6 +945,32 @@ export function AppShell() {
 			),
 		[allChatsQuery, allSidebarConversations],
 	);
+
+	useLayoutEffect(() => {
+		const indicator = tabIndicatorRef.current;
+		const activeTab = mode === "chat" ? chatTabRef.current : meetTabRef.current;
+		const listEl = tablistRef.current;
+		if (!indicator || !activeTab || !listEl) return;
+
+		const sync = () => {
+			indicator.style.transform = `translate3d(${activeTab.offsetLeft}px, 0, 0)`;
+			indicator.style.inlineSize = `${activeTab.offsetWidth}px`;
+		};
+
+		sync();
+		if (!tabIndicatorReady.current) {
+			tabIndicatorReady.current = true;
+			requestAnimationFrame(() => {
+				indicator.dataset.ready = "true";
+			});
+		}
+
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(sync);
+		observer.observe(listEl);
+		observer.observe(activeTab);
+		return () => observer.disconnect();
+	}, [mode]);
 
 	useLayoutEffect(() => {
 		const before = historyPositions.current;
@@ -1060,6 +1119,11 @@ export function AppShell() {
 
 	useEffect(
 		() => () => {
+			for (const { anim, element } of activeAnimationsRef.current) {
+				anim.cancel();
+				element.style.willChange = "";
+			}
+			activeAnimationsRef.current = [];
 			if (longPressTimer.current !== null)
 				window.clearTimeout(longPressTimer.current);
 			abort.current?.abort();
@@ -1100,6 +1164,7 @@ export function AppShell() {
 	}
 
 	function createChat() {
+		if (mode !== "chat") switchMode("chat");
 		setActiveId("");
 		setVisibleMessageCount(50);
 		setAtLatest(true);
@@ -1158,6 +1223,17 @@ export function AppShell() {
 		conversation: ChatConversation,
 		fromAllChats = false,
 	) {
+		if (mode !== "chat") {
+			transitionGenRef.current += 1;
+			for (const { anim, element } of activeAnimationsRef.current) {
+				anim.cancel();
+				element.style.willChange = "";
+			}
+			activeAnimationsRef.current = [];
+			setIsMorphing(false);
+			setIsCrossfading(false);
+			setMode("chat");
+		}
 		setActiveActionItemId(null);
 		setActiveId(conversation.id);
 		setVisibleMessageCount(50);
@@ -1697,6 +1773,502 @@ export function AppShell() {
 		}
 	}
 
+	function handleSelectMeetingOption(option: MeetingOption) {
+		if (option.id === "in-person") {
+			// TODO: implement mobile in-person meeting recording flow.
+			setNotice("Meeting service is not connected in this preview.");
+			return;
+		}
+		setInvitePlatform(MEETING_INVITE_PLATFORMS[option.id]);
+	}
+
+	function switchMode(nextMode: "chat" | "meet") {
+		if (nextMode === mode) return;
+		const hasThread = Boolean(active && activeThread.length > 0);
+		const reduced = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		const gen = ++transitionGenRef.current;
+		const ease = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+		type Snap = { rect: DOMRect; opacity: number; filter: string };
+		const snap = (el: HTMLElement | null): Snap | null => {
+			if (!el) return null;
+			const rect = el.getBoundingClientRect();
+			if (!rect.width && !rect.height) return null;
+			const cs = getComputedStyle(el);
+			return {
+				rect,
+				opacity: Number.parseFloat(cs.opacity) || 0,
+				filter: cs.filter === "none" ? "blur(0px)" : cs.filter,
+			};
+		};
+
+		const firstOrbRect = orbRef.current?.getBoundingClientRect() ?? null;
+		const firstOrbShadow = orbRef.current
+			? getComputedStyle(orbRef.current).boxShadow
+			: "none";
+		const firstHeadingRect =
+			headingWrapRef.current?.getBoundingClientRect() ?? null;
+		const chatHeadingSnap = snap(chatHeadingRef.current);
+		const meetHeadingSnap = snap(meetHeadingRef.current);
+		const sugSnaps = Array.from(
+			suggestionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
+				[],
+		).map((btn) => snap(btn));
+		const optSnaps = Array.from(
+			meetOptionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
+				[],
+		).map((btn) => snap(btn));
+		const composerSnap = snap(composerWrapRef.current);
+		const convSnap = snap(conversationSectionRef.current);
+		const meetStandaloneSnap = snap(meetStandaloneRef.current);
+
+		for (const { anim, element } of activeAnimationsRef.current) {
+			anim.cancel();
+			element.style.willChange = "";
+		}
+		activeAnimationsRef.current = [];
+
+		flushSync(() => {
+			if (hasThread) {
+				setIsMorphing(false);
+				setIsCrossfading(true);
+			} else {
+				setIsCrossfading(false);
+				setIsMorphing(true);
+			}
+			setMode(nextMode);
+		});
+
+		const pending: Promise<void>[] = [];
+		const track = (
+			element: HTMLElement | null,
+			keyframes: Keyframe[],
+			options: KeyframeAnimationOptions,
+			willChangeProps = "transform, opacity",
+		) => {
+			if (!element) return;
+			element.style.willChange = willChangeProps;
+			const anim = element.animate(keyframes, options);
+			activeAnimationsRef.current.push({ anim, element });
+			pending.push(
+				anim.finished
+					.catch(() => undefined)
+					.then(() => {
+						if (
+							transitionGenRef.current === gen &&
+							!activeAnimationsRef.current.some(
+								(entry) =>
+									entry.element === element &&
+									entry.anim.playState === "running",
+							)
+						) {
+							element.style.willChange = "";
+						}
+					}),
+			);
+		};
+
+		if (reduced) {
+			const incoming = hasThread
+				? nextMode === "meet"
+					? meetStandaloneRef.current
+					: conversationSectionRef.current
+				: null;
+			if (incoming) {
+				track(
+					incoming,
+					[{ opacity: 0 }, { opacity: 1 }],
+					{ duration: 120 },
+					"opacity",
+				);
+			} else {
+				const headingIn =
+					nextMode === "meet" ? meetHeadingRef.current : chatHeadingRef.current;
+				const listIn =
+					nextMode === "meet" ? meetOptionsRef.current : suggestionsRef.current;
+				track(
+					headingIn,
+					[{ opacity: 0 }, { opacity: 1 }],
+					{ duration: 120 },
+					"opacity",
+				);
+				track(
+					listIn,
+					[{ opacity: 0 }, { opacity: 1 }],
+					{ duration: 120 },
+					"opacity",
+				);
+				if (nextMode === "chat") {
+					track(
+						composerWrapRef.current,
+						[{ opacity: 0 }, { opacity: 1 }],
+						{ duration: 120 },
+						"opacity",
+					);
+				}
+			}
+		} else if (hasThread) {
+			const duration = 220;
+			if (nextMode === "meet") {
+				if (convSnap && conversationSectionRef.current) {
+					track(
+						conversationSectionRef.current,
+						[
+							{ opacity: convSnap.opacity, transform: "translate3d(0, 0, 0)" },
+							{ opacity: 0, transform: "translate3d(0, 8px, 0)" },
+						],
+						{ duration, easing: ease, fill: "both" },
+					);
+				}
+				if (composerSnap && composerWrapRef.current) {
+					track(
+						composerWrapRef.current,
+						[
+							{
+								opacity: composerSnap.opacity,
+								transform: "translate3d(0, 0, 0)",
+							},
+							{ opacity: 0, transform: "translate3d(0, 8px, 0)" },
+						],
+						{ duration, easing: ease, fill: "both" },
+					);
+				}
+				if (meetStandaloneRef.current) {
+					track(
+						meetStandaloneRef.current,
+						[
+							{
+								opacity: meetStandaloneSnap?.opacity ?? 0,
+								transform: "translate3d(0, 8px, 0)",
+							},
+							{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+						],
+						{ duration, easing: ease, fill: "both" },
+					);
+				}
+			} else {
+				if (meetStandaloneSnap && meetStandaloneRef.current) {
+					track(
+						meetStandaloneRef.current,
+						[
+							{
+								opacity: meetStandaloneSnap.opacity,
+								transform: "translate3d(0, 0, 0)",
+							},
+							{ opacity: 0, transform: "translate3d(0, 8px, 0)" },
+						],
+						{ duration, easing: ease, fill: "both" },
+					);
+				}
+				if (conversationSectionRef.current) {
+					track(
+						conversationSectionRef.current,
+						[
+							{
+								opacity: convSnap?.opacity ?? 0,
+								transform: "translate3d(0, 8px, 0)",
+							},
+							{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+						],
+						{ duration, easing: ease, fill: "both" },
+					);
+				}
+				if (composerWrapRef.current) {
+					track(
+						composerWrapRef.current,
+						[
+							{
+								opacity: composerSnap?.opacity ?? 0,
+								transform: "translate3d(0, 8px, 0)",
+							},
+							{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+						],
+						{ duration, easing: ease, fill: "both" },
+					);
+				}
+			}
+		} else {
+			const orbEl = orbRef.current;
+			if (orbEl && firstOrbRect) {
+				const lastOrb = orbEl.getBoundingClientRect();
+				const dx =
+					firstOrbRect.left +
+					firstOrbRect.width / 2 -
+					(lastOrb.left + lastOrb.width / 2);
+				const dy =
+					firstOrbRect.top +
+					firstOrbRect.height / 2 -
+					(lastOrb.top + lastOrb.height / 2);
+				const sx = lastOrb.width ? firstOrbRect.width / lastOrb.width : 1;
+				const sy = lastOrb.height ? firstOrbRect.height / lastOrb.height : 1;
+				const targetShadow = getComputedStyle(orbEl).boxShadow;
+				track(
+					orbEl,
+					[
+						{
+							transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
+							boxShadow:
+								firstOrbShadow === "none"
+									? "0 0 40px transparent"
+									: firstOrbShadow,
+						},
+						{
+							transform: "translate3d(0, 0, 0) scale(1, 1)",
+							boxShadow:
+								targetShadow === "none" ? "0 0 40px transparent" : targetShadow,
+						},
+					],
+					{ duration: 480, easing: ease },
+					"transform, box-shadow",
+				);
+			}
+
+			const headingWrap = headingWrapRef.current;
+			if (headingWrap && firstHeadingRect) {
+				const lastHeading = headingWrap.getBoundingClientRect();
+				const hdx =
+					firstHeadingRect.left +
+					firstHeadingRect.width / 2 -
+					(lastHeading.left + lastHeading.width / 2);
+				const hdy =
+					firstHeadingRect.top +
+					firstHeadingRect.height / 2 -
+					(lastHeading.top + lastHeading.height / 2);
+				track(
+					headingWrap,
+					[
+						{ transform: `translate3d(${hdx}px, ${hdy}px, 0)` },
+						{ transform: "translate3d(0, 0, 0)" },
+					],
+					{ duration: 400, easing: ease },
+					"transform",
+				);
+			}
+
+			const outgoingHeading =
+				nextMode === "meet" ? chatHeadingRef.current : meetHeadingRef.current;
+			const outgoingSnap =
+				nextMode === "meet" ? chatHeadingSnap : meetHeadingSnap;
+			const incomingHeading =
+				nextMode === "meet" ? meetHeadingRef.current : chatHeadingRef.current;
+			const incomingSnap =
+				nextMode === "meet" ? meetHeadingSnap : chatHeadingSnap;
+
+			if (outgoingHeading && outgoingSnap) {
+				track(
+					outgoingHeading,
+					[
+						{
+							opacity: outgoingSnap.opacity,
+							transform: "translate3d(0, 0, 0)",
+							filter: outgoingSnap.filter,
+						},
+						{
+							opacity: 0,
+							transform: `translate3d(0, ${nextMode === "meet" ? -8 : 8}px, 0)`,
+							filter: "blur(4px)",
+						},
+					],
+					{ duration: 160, easing: ease, fill: "both" },
+					"transform, opacity, filter",
+				);
+			}
+
+			if (incomingHeading) {
+				const interrupted = (incomingSnap?.opacity ?? 0) > 0.01;
+				track(
+					incomingHeading,
+					[
+						{
+							opacity: incomingSnap?.opacity ?? 0,
+							transform: `translate3d(0, ${interrupted ? 0 : nextMode === "meet" ? 8 : -8}px, 0)`,
+							filter: interrupted
+								? (incomingSnap?.filter ?? "blur(0px)")
+								: "blur(4px)",
+						},
+						{
+							opacity: 1,
+							transform: "translate3d(0, 0, 0)",
+							filter: "blur(0px)",
+						},
+					],
+					{
+						delay: interrupted ? 0 : 120,
+						duration: 280,
+						easing: ease,
+						fill: "both",
+					},
+					"transform, opacity, filter",
+				);
+			}
+
+			const sugButtons = Array.from(
+				suggestionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
+					[],
+			);
+			sugButtons.forEach((btn, index) => {
+				const first = sugSnaps[index];
+				const last = btn.getBoundingClientRect();
+				if (nextMode === "meet") {
+					if (!first) return;
+					const dx = first.rect.left - last.left;
+					const dy = first.rect.top - last.top;
+					track(
+						btn,
+						[
+							{
+								opacity: first.opacity,
+								transform: `translate3d(${dx}px, ${dy}px, 0)`,
+							},
+							{
+								opacity: 0,
+								transform: `translate3d(${dx}px, ${dy - 12}px, 0)`,
+							},
+						],
+						{ delay: index * 40, duration: 200, easing: ease, fill: "both" },
+					);
+				} else {
+					const interrupted = Boolean(first && first.opacity > 0.01);
+					const dx = interrupted && first ? first.rect.left - last.left : 0;
+					const dy = interrupted && first ? first.rect.top - last.top : -12;
+					track(
+						btn,
+						[
+							{
+								opacity: interrupted ? (first?.opacity ?? 0) : 0,
+								transform: `translate3d(${dx}px, ${dy}px, 0)`,
+							},
+							{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+						],
+						{
+							delay: interrupted ? 0 : 140 + index * 40,
+							duration: 260,
+							easing: ease,
+							fill: "both",
+						},
+					);
+				}
+			});
+
+			const optButtons = Array.from(
+				meetOptionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
+					[],
+			);
+			optButtons.forEach((btn, index) => {
+				const first = optSnaps[index];
+				const last = btn.getBoundingClientRect();
+				if (nextMode === "meet") {
+					const interrupted = Boolean(first && first.opacity > 0.01);
+					const dx = interrupted && first ? first.rect.left - last.left : 0;
+					const dy = interrupted && first ? first.rect.top - last.top : 16;
+					track(
+						btn,
+						[
+							{
+								opacity: interrupted ? (first?.opacity ?? 0) : 0,
+								transform: `translate3d(${dx}px, ${dy}px, 0)`,
+							},
+							{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+						],
+						{
+							delay: interrupted ? 0 : 180 + index * 60,
+							duration: 160,
+							easing: ease,
+							fill: "both",
+						},
+					);
+				} else if (first) {
+					const dx = first.rect.left - last.left;
+					const dy = first.rect.top - last.top;
+					track(
+						btn,
+						[
+							{
+								opacity: first.opacity,
+								transform: `translate3d(${dx}px, ${dy}px, 0)`,
+							},
+							{
+								opacity: 0,
+								transform: `translate3d(${dx}px, ${dy + 16}px, 0)`,
+							},
+						],
+						{
+							delay: (optButtons.length - 1 - index) * 40,
+							duration: 180,
+							easing: ease,
+							fill: "both",
+						},
+					);
+				}
+			});
+
+			const composerEl = composerWrapRef.current;
+			if (composerEl) {
+				if (nextMode === "meet" && composerSnap) {
+					const lastComposer = composerEl.getBoundingClientRect();
+					const dy = composerSnap.rect.top - lastComposer.top;
+					track(
+						composerEl,
+						[
+							{
+								opacity: composerSnap.opacity,
+								transform: `translate3d(0, ${dy}px, 0)`,
+							},
+							{ opacity: 0, transform: `translate3d(0, ${dy + 24}px, 0)` },
+						],
+						{ duration: 240, easing: ease, fill: "both" },
+					);
+				} else if (nextMode === "chat") {
+					const lastComposer = composerEl.getBoundingClientRect();
+					const interrupted = Boolean(
+						composerSnap && composerSnap.opacity > 0.01,
+					);
+					const dy =
+						interrupted && composerSnap
+							? composerSnap.rect.top - lastComposer.top
+							: 24;
+					track(
+						composerEl,
+						[
+							{
+								opacity: interrupted ? (composerSnap?.opacity ?? 0) : 0,
+								transform: `translate3d(0, ${dy}px, 0)`,
+							},
+							{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+						],
+						{
+							delay: interrupted ? 0 : 120,
+							duration: 240,
+							easing: ease,
+							fill: "both",
+						},
+					);
+				}
+			}
+		}
+
+		void Promise.all(pending).then(() => {
+			if (transitionGenRef.current !== gen) return;
+			activeAnimationsRef.current = [];
+			setIsMorphing(false);
+			setIsCrossfading(false);
+		});
+	}
+
+	const hasThread = Boolean(active && activeThread.length > 0);
+	const chatGreeting =
+		language === "id"
+			? `Halo ${accountName}, mau mulai dari mana?`
+			: `Halo ${accountName}, where do we start?`;
+	const composerStateClass =
+		mode === "meet"
+			? isMorphing || isCrossfading
+				? " is-exiting"
+				: " is-hidden"
+			: "";
+
 	return (
 		<div
 			className={`chat-shell${sidebarOpen ? " sidebar-is-open" : ""}${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}
@@ -1858,54 +2430,94 @@ export function AppShell() {
 							<Menu size={20} />
 						</button>
 						{active && activeThread.length > 0 && (
-							<ConversationTitle
-								conversation={active}
-								copy={copy}
-								renaming={renamingId === active.id}
-								renameDraft={renameDraft}
-								inputRef={renameInput}
-								menuOpen={openHistoryMenu === `${active.id}:topbar`}
-								onRenameChange={setRenameDraft}
-								onRenameKeyDown={(event) => {
-									if (event.key === "Enter") finishRename(true);
-									if (event.key === "Escape") finishRename(false);
-								}}
-								onRenameSave={() => finishRename(true)}
-								onMenuToggle={() =>
-									setOpenHistoryMenu((current) =>
-										current === `${active.id}:topbar`
-											? null
-											: `${active.id}:topbar`,
-									)
-								}
-								onMenuClose={() => setOpenHistoryMenu(null)}
-								onStar={() => toggleStar(active.id)}
-								onRename={() => beginRename(active)}
-								onDelete={() => setDeleteTarget(active)}
-							/>
+							<div
+								className={`chat-topbar-title-wrap${mode === "meet" ? " is-hidden-mode" : ""}`}
+								inert={mode === "meet" || undefined}
+								aria-hidden={mode === "meet" || undefined}
+							>
+								<ConversationTitle
+									conversation={active}
+									copy={copy}
+									renaming={renamingId === active.id}
+									renameDraft={renameDraft}
+									inputRef={renameInput}
+									menuOpen={openHistoryMenu === `${active.id}:topbar`}
+									onRenameChange={setRenameDraft}
+									onRenameKeyDown={(event) => {
+										if (event.key === "Enter") finishRename(true);
+										if (event.key === "Escape") finishRename(false);
+									}}
+									onRenameSave={() => finishRename(true)}
+									onMenuToggle={() =>
+										setOpenHistoryMenu((current) =>
+											current === `${active.id}:topbar`
+												? null
+												: `${active.id}:topbar`,
+										)
+									}
+									onMenuClose={() => setOpenHistoryMenu(null)}
+									onStar={() => toggleStar(active.id)}
+									onRename={() => beginRename(active)}
+									onDelete={() => setDeleteTarget(active)}
+								/>
+							</div>
 						)}
 					</div>
 					<div
+						ref={tablistRef}
 						className="chat-mode-switch"
 						role="tablist"
 						aria-label="App mode"
+						onKeyDown={(event) => {
+							if (
+								event.key !== "ArrowLeft" &&
+								event.key !== "ArrowRight" &&
+								event.key !== "Home" &&
+								event.key !== "End"
+							)
+								return;
+							event.preventDefault();
+							const next =
+								event.key === "Home"
+									? "chat"
+									: event.key === "End"
+										? "meet"
+										: mode === "chat"
+											? "meet"
+											: "chat";
+							switchMode(next);
+							(next === "chat" ? chatTabRef : meetTabRef).current?.focus();
+						}}
 					>
+						<span
+							ref={tabIndicatorRef}
+							className="chat-mode-indicator"
+							aria-hidden="true"
+						/>
 						<button
+							ref={chatTabRef}
+							id="mode-tab-chat"
 							type="button"
 							role="tab"
 							aria-selected={mode === "chat"}
+							aria-controls="chat-tabpanel"
+							tabIndex={mode === "chat" ? 0 : -1}
 							className={mode === "chat" ? "selected" : ""}
-							onClick={() => setMode("chat")}
+							onClick={() => switchMode("chat")}
 						>
 							<MessageCircle size={17} />
 							{copy.chat}
 						</button>
 						<button
+							ref={meetTabRef}
+							id="mode-tab-meet"
 							type="button"
 							role="tab"
 							aria-selected={mode === "meet"}
+							aria-controls="meet-tabpanel"
+							tabIndex={mode === "meet" ? 0 : -1}
 							className={mode === "meet" ? "selected" : ""}
-							onClick={() => setMode("meet")}
+							onClick={() => switchMode("meet")}
 						>
 							<Sparkles size={17} />
 							{copy.meet}
@@ -1933,47 +2545,42 @@ export function AppShell() {
 						)}
 					</div>
 				</header>
-				{mode === "meet" ? (
-					<section className="chat-meet-placeholder">
-						<AppText variant="section">Meet</AppText>
-						<AppText>
-							Meeting mode is a placeholder until a meeting service is
-							connected.
-						</AppText>
-					</section>
-				) : (
-					<>
-						{!active || activeThread.length === 0 ? (
-							<section className="chat-empty-state">
-								<div className="chat-empty-agent">
-									<AgentArt />
-								</div>
-								<h1>
-									{language === "id"
-										? `Halo ${accountName}, mau mulai dari mana?`
-										: `Halo ${accountName}, where do we start?`}
-								</h1>
-								<div className="chat-suggestions">
-									{suggestions.map(({ icon: Icon, en, id }) => (
-										<button
-											type="button"
-											key={en}
-											onClick={() => {
-												setDrafts((current) => ({
-													...current,
-													[active?.id ?? "new"]: language === "id" ? id : en,
-												}));
-												input.current?.focus();
-											}}
-										>
-											<Icon size={19} strokeWidth={1.8} />
-											<span>{language === "id" ? id : en}</span>
-										</button>
-									))}
-								</div>
-							</section>
-						) : (
-							<section className="chat-conversation" aria-label="Conversation">
+				<div className="chat-stage-host">
+					{!active || activeThread.length === 0 ? (
+						<ChatMeetStage
+							mode={mode}
+							isMorphing={isMorphing}
+							chatGreeting={chatGreeting}
+							suggestions={suggestions}
+							language={language}
+							onPickSuggestion={(text) => {
+								setDrafts((current) => ({
+									...current,
+									[active?.id ?? "new"]: text,
+								}));
+								input.current?.focus();
+							}}
+							onSelectMeetingOption={handleSelectMeetingOption}
+							stageScrollRef={stageScrollRef}
+							orbRef={orbRef}
+							headingWrapRef={headingWrapRef}
+							chatHeadingRef={chatHeadingRef}
+							meetHeadingRef={meetHeadingRef}
+							suggestionsRef={suggestionsRef}
+							meetOptionsRef={meetOptionsRef}
+						/>
+					) : (
+						<>
+							<section
+								ref={conversationSectionRef}
+								className={`chat-conversation${mode === "meet" ? (isCrossfading ? " is-crossfading-out" : " is-inactive-panel") : ""}`}
+								role="tabpanel"
+								id="chat-tabpanel"
+								aria-labelledby="mode-tab-chat"
+								aria-label="Conversation"
+								inert={mode !== "chat" || undefined}
+								aria-hidden={mode !== "chat" || undefined}
+							>
 								<div className="chat-message-list">
 									{activeThread.length > visibleMessageCount && (
 										<button
@@ -2263,128 +2870,171 @@ export function AppShell() {
 									</div>
 								)}
 							</section>
-						)}
-						<div className="chat-composer-wrap">
-							<section
-								className="chat-composer"
-								aria-label="Message composer and file drop area"
-								onDragOver={(event) => event.preventDefault()}
-								onDrop={(event) => {
-									event.preventDefault();
-									void stageFiles(event.dataTransfer.files);
-								}}
-							>
-								{files.length > 0 && (
-									<StagedAttachments
-										files={files}
-										onOpen={openAttachmentPreview}
-										onRemove={removeFile}
-									/>
-								)}
-								<textarea
-									ref={input}
-									rows={1}
-									value={draft}
-									placeholder={copy.composerPlaceholder}
-									aria-label={copy.composerPlaceholder}
-									onChange={(event) => {
-										setDrafts((current) => ({
-											...current,
-											[active?.id ?? "new"]: event.target.value,
-										}));
-										event.currentTarget.style.height = "auto";
-										event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 136)}px`;
-									}}
-									onKeyDown={(event) => {
-										if (
-											event.key === "Enter" &&
-											!event.shiftKey &&
-											!event.nativeEvent.isComposing
-										) {
-											event.preventDefault();
-											void sendMessage();
-										}
-									}}
-									onPaste={paste}
+							{(mode === "meet" || isCrossfading) && (
+								<section
+									ref={meetStandaloneRef}
+									className={`chat-stage is-meet is-standalone${mode !== "meet" ? " is-crossfading-out" : ""}`}
+									role="tabpanel"
+									id="meet-tabpanel"
+									aria-labelledby="mode-tab-meet"
+									inert={mode !== "meet" || undefined}
+									aria-hidden={mode !== "meet" || undefined}
+								>
+									<div className="chat-stage-scroll">
+										<div className="chat-stage-inner">
+											<div className="chat-stage-orb">
+												<AgentArt />
+											</div>
+											<div className="chat-stage-heading">
+												<h1 className="chat-stage-title is-meet is-active">
+													{MEET_HEADING}
+												</h1>
+												<span className="sr-only" aria-live="polite">
+													{mode === "meet" ? MEET_HEADING : ""}
+												</span>
+											</div>
+											<div className="chat-stage-body">
+												<MeetOptionsList onSelect={handleSelectMeetingOption} />
+											</div>
+										</div>
+									</div>
+								</section>
+							)}
+						</>
+					)}
+					<div
+						ref={composerWrapRef}
+						className={`chat-composer-wrap${composerStateClass}`}
+						inert={mode !== "chat" || undefined}
+						aria-hidden={mode !== "chat" || undefined}
+					>
+						<section
+							className="chat-composer"
+							aria-label="Message composer and file drop area"
+							onDragOver={(event) => event.preventDefault()}
+							onDrop={(event) => {
+								event.preventDefault();
+								void stageFiles(event.dataTransfer.files);
+							}}
+						>
+							{files.length > 0 && (
+								<StagedAttachments
+									files={files}
+									onOpen={openAttachmentPreview}
+									onRemove={removeFile}
 								/>
-								<div className="chat-composer-actions">
-									<div className="chat-composer-left">
+							)}
+							<textarea
+								ref={input}
+								rows={1}
+								value={draft}
+								placeholder={copy.composerPlaceholder}
+								aria-label={copy.composerPlaceholder}
+								onChange={(event) => {
+									setDrafts((current) => ({
+										...current,
+										[active?.id ?? "new"]: event.target.value,
+									}));
+									event.currentTarget.style.height = "auto";
+									event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 136)}px`;
+								}}
+								onKeyDown={(event) => {
+									if (
+										event.key === "Enter" &&
+										!event.shiftKey &&
+										!event.nativeEvent.isComposing
+									) {
+										event.preventDefault();
+										void sendMessage();
+									}
+								}}
+								onPaste={paste}
+							/>
+							<div className="chat-composer-actions">
+								<div className="chat-composer-left">
+									<button
+										type="button"
+										className="chat-attach-button"
+										aria-label="Add attachment"
+										onClick={() => filePicker.current?.click()}
+									>
+										<Paperclip size={19} />
+									</button>
+									<input
+										ref={filePicker}
+										type="file"
+										multiple
+										hidden
+										onChange={(event) => {
+											if (event.target.files)
+												void stageFiles(event.target.files);
+											event.target.value = "";
+										}}
+									/>
+									<ChatModelSelect
+										copy={copy}
+										preference={modelPreference}
+										onMobileOpen={() => input.current?.blur()}
+										onPreferenceChange={setModelPreference}
+										onOpenSettings={() =>
+											setNotice("Settings are not available in this preview.")
+										}
+									/>
+								</div>
+								<div className="chat-composer-right">
+									<span className="chat-preview-label">
+										{copy.localPreview}
+									</span>
+									{isGeneratingActive ? (
 										<button
 											type="button"
-											className="chat-attach-button"
-											aria-label="Add attachment"
-											onClick={() => filePicker.current?.click()}
+											className="chat-send-button"
+											aria-label="Stop response"
+											onClick={() => abort.current?.abort()}
 										>
-											<Paperclip size={19} />
+											<SquareStop size={18} fill="currentColor" />
 										</button>
-										<input
-											ref={filePicker}
-											type="file"
-											multiple
-											hidden
-											onChange={(event) => {
-												if (event.target.files)
-													void stageFiles(event.target.files);
-												event.target.value = "";
-											}}
-										/>
-										<ChatModelSelect
-											copy={copy}
-											preference={modelPreference}
-											onMobileOpen={() => input.current?.blur()}
-											onPreferenceChange={setModelPreference}
-											onOpenSettings={() =>
-												setNotice("Settings are not available in this preview.")
+									) : draft.trim() || files.length ? (
+										<button
+											type="button"
+											className="chat-send-button"
+											aria-label="Send message"
+											onClick={() => void sendMessage()}
+										>
+											<Send size={17} fill="currentColor" />
+										</button>
+									) : (
+										<button
+											type="button"
+											className={`chat-voice-button${listening ? " is-listening" : ""}`}
+											aria-label={
+												listening
+													? "Stop voice recognition"
+													: "Start voice recognition"
 											}
-										/>
-									</div>
-									<div className="chat-composer-right">
-										<span className="chat-preview-label">
-											{copy.localPreview}
-										</span>
-										{isGeneratingActive ? (
-											<button
-												type="button"
-												className="chat-send-button"
-												aria-label="Stop response"
-												onClick={() => abort.current?.abort()}
-											>
-												<SquareStop size={18} fill="currentColor" />
-											</button>
-										) : draft.trim() || files.length ? (
-											<button
-												type="button"
-												className="chat-send-button"
-												aria-label="Send message"
-												onClick={() => void sendMessage()}
-											>
-												<Send size={17} fill="currentColor" />
-											</button>
-										) : (
-											<button
-												type="button"
-												className={`chat-voice-button${listening ? " is-listening" : ""}`}
-												aria-label={
-													listening
-														? "Stop voice recognition"
-														: "Start voice recognition"
-												}
-												onClick={toggleListening}
-											>
-												{listening ? (
-													<Mic size={17} />
-												) : (
-													<AudioLines size={18} />
-												)}
-											</button>
-										)}
-									</div>
+											onClick={toggleListening}
+										>
+											{listening ? <Mic size={17} /> : <AudioLines size={18} />}
+										</button>
+									)}
 								</div>
-							</section>
-						</div>
-					</>
-				)}
+							</div>
+						</section>
+					</div>
+				</div>
 			</main>
+			{invitePlatform && (
+				<MeetingInviteSheet
+					key={invitePlatform.id}
+					platform={invitePlatform}
+					onDismiss={() => setInvitePlatform(null)}
+					onSubmitLink={() => {
+						// TODO: connect to backend meeting service.
+						setInvitePlatform(null);
+						setNotice("Meeting service is not connected in this preview.");
+					}}
+				/>
+			)}
 			{allChatsOpen && (
 				<Sheet
 					title={copy.allChats}

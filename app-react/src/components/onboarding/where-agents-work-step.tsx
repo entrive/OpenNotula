@@ -1,8 +1,10 @@
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { ButtonSpinner } from "../auth/button-spinner";
+import { useEffect, useState } from "react";
+import {
+	MEETING_INVITE_PLATFORMS,
+	MeetingInviteSheet,
+} from "../meeting-invite-sheet";
 import { AppButton, AppText } from "../product";
-import { Sheet } from "../sheet";
 import { MeetMark, TeamsMark, ZoomMark } from "./floating-apps";
 
 const providers = [
@@ -99,10 +101,6 @@ export function WhereAgentsWorkStep({
 }) {
 	const [selectedProvider, setSelectedProvider] =
 		useState<MeetingProvider | null>(null);
-	const [link, setLink] = useState("");
-	const [isSending, setIsSending] = useState(false);
-	const input = useRef<HTMLInputElement>(null);
-	const requestId = useRef(0);
 
 	useEffect(() => {
 		const heading = document.querySelector<HTMLElement>(".integration-title");
@@ -111,16 +109,7 @@ export function WhereAgentsWorkStep({
 		heading.focus({ preventScroll: true });
 	}, []);
 
-	useEffect(() => {
-		if (!selectedProvider || !("placeholder" in selectedProvider)) return;
-		const focus = window.requestAnimationFrame(() => input.current?.focus());
-		return () => window.cancelAnimationFrame(focus);
-	}, [selectedProvider]);
-
 	function closeInvite() {
-		requestId.current += 1;
-		setIsSending(false);
-		setLink("");
 		setSelectedProvider(null);
 	}
 
@@ -130,31 +119,21 @@ export function WhereAgentsWorkStep({
 			onComplete();
 			return;
 		}
-		setLink("");
 		setSelectedProvider(provider);
 	}
 
-	async function submitInvite(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		if (
-			!selectedProvider ||
-			!("placeholder" in selectedProvider) ||
-			!link.trim() ||
-			isSending
-		)
-			return;
-		const activeRequest = ++requestId.current;
-		setIsSending(true);
-		await sendInviteLink(selectedProvider.id, link.trim());
-		if (activeRequest !== requestId.current) return;
-		setIsSending(false);
+	async function submitInvite(
+		providerId: keyof typeof MEETING_INVITE_PLATFORMS,
+		link: string,
+	) {
+		await sendInviteLink(providerId, link);
 		closeInvite();
 		onComplete();
 	}
 
-	const modalProvider =
-		selectedProvider && "placeholder" in selectedProvider
-			? selectedProvider
+	const modalPlatform =
+		selectedProvider && selectedProvider.id !== "offline"
+			? MEETING_INVITE_PLATFORMS[selectedProvider.id]
 			: null;
 
 	return (
@@ -193,44 +172,12 @@ export function WhereAgentsWorkStep({
 					</AppButton>
 				</div>
 			</div>
-			{modalProvider && (
-				<Sheet
-					title={modalProvider.title}
-					titleId="invite-provider-title"
+			{modalPlatform && (
+				<MeetingInviteSheet
+					platform={modalPlatform}
 					onDismiss={closeInvite}
-				>
-					<form className="provider-invite-form" onSubmit={submitInvite}>
-						<h2 id="invite-provider-title" className="provider-invite-title">
-							{modalProvider.title}
-						</h2>
-						<p className="provider-invite-description">
-							Paste or type the link invitation of your meeting session
-						</p>
-						<input
-							ref={input}
-							className="provider-invite-input"
-							type="url"
-							inputMode="url"
-							autoComplete="url"
-							autoCapitalize="none"
-							autoCorrect="off"
-							aria-label="Meeting invitation link"
-							placeholder={modalProvider.placeholder}
-							value={link}
-							disabled={isSending}
-							onChange={(event) => setLink(event.target.value)}
-						/>
-						<AppButton
-							className="onboarding-action provider-invite-submit"
-							isDisabled={!link.trim() || isSending}
-							aria-busy={isSending}
-							leading={isSending ? <ButtonSpinner /> : undefined}
-							onPress={() => input.current?.form?.requestSubmit()}
-						>
-							{isSending ? "Sending..." : "Send the links"}
-						</AppButton>
-					</form>
-				</Sheet>
+					onSubmitLink={submitInvite}
+				/>
 			)}
 		</>
 	);
