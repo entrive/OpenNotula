@@ -2420,19 +2420,19 @@ body {
 	overflow: hidden;
 }
 .chat-stage {
-	--meet-col-max: 570px;
-	--meet-orb-size: 9rem;
-	--meet-orb-glow: 0 0 40px
-		color-mix(in srgb, var(--app-brand) 35%, transparent);
-	--meet-heading-size: 2.5rem;
-	--meet-heading-lh: 3rem;
-	--meet-heading-gap: 1.5rem;
-	--meet-list-gap: 2rem;
-	--meet-card-gap: 0.75rem;
-	--meet-card-h: 5.125rem;
-	--meet-card-radius: 0.875rem;
-	--meet-icon-size: 3rem;
-	--meet-chevron-size: 1.375rem;
+	--meet-col-max: 500px;
+	--meet-orb-size: 7rem;
+	--meet-orb-glow: 0 0 32px
+		color-mix(in srgb, var(--app-brand) 32%, transparent);
+	--meet-heading-size: 1.5rem;
+	--meet-heading-lh: 1.3;
+	--meet-heading-gap: 1.25rem;
+	--meet-list-gap: clamp(1rem, 2.8dvh, 1.5rem);
+	--meet-card-gap: 0.625rem;
+	--meet-card-h: 4rem;
+	--meet-card-radius: 0.75rem;
+	--meet-icon-size: 2.25rem;
+	--meet-chevron-size: 1.125rem;
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
@@ -2477,7 +2477,7 @@ body {
 	justify-content: flex-start;
 	max-inline-size: calc(var(--meet-col-max) + 3rem);
 	margin-inline: auto;
-	padding: 3rem 1.5rem 2.5rem;
+	padding: clamp(1rem, 3.2dvh, 2rem) 1.5rem 1.5rem;
 }
 .chat-stage-orb {
 	container-type: inline-size;
@@ -2534,7 +2534,7 @@ body {
 }
 .chat-stage-title.is-meet {
 	font:
-		var(--meet-heading-size) / var(--meet-heading-lh) Inter_700Bold,
+		var(--meet-heading-size) / var(--meet-heading-lh) Inter_600SemiBold,
 		system-ui,
 		sans-serif;
 }
@@ -2608,10 +2608,10 @@ body {
 .chat-meet-option {
 	display: flex;
 	align-items: center;
-	gap: 1rem;
+	gap: 0.875rem;
 	inline-size: 100%;
 	min-block-size: var(--meet-card-h);
-	padding: 0.875rem 1.5rem 0.875rem 1.25rem;
+	padding: 0.625rem 1.125rem 0.625rem 1rem;
 	border: 1px solid var(--app-divider);
 	border-radius: var(--meet-card-radius);
 	background: var(--app-sheet);
@@ -2663,20 +2663,20 @@ body {
 	min-inline-size: 0;
 }
 .chat-meet-option-title strong {
-	font-size: 1.25rem;
+	font-size: 0.9375rem;
 	font-weight: 600;
 	line-height: 1.25;
-	letter-spacing: -0.015em;
+	letter-spacing: -0.01em;
 }
 .chat-meet-badge {
 	display: inline-flex;
 	align-items: center;
-	block-size: 1.375rem;
-	padding: 0 0.5rem;
-	border-radius: 0.5rem;
+	block-size: 1.25rem;
+	padding: 0 0.4375rem;
+	border-radius: 0.4375rem;
 	background: var(--app-brand);
 	color: var(--app-on-action);
-	font-size: 0.75rem;
+	font-size: 0.6875rem;
 	font-weight: 700;
 	line-height: 1;
 	letter-spacing: 0.02em;
@@ -2684,7 +2684,7 @@ body {
 }
 .chat-meet-option-desc {
 	color: var(--app-secondary-ink);
-	font-size: 1rem;
+	font-size: 0.8125rem;
 	line-height: 1.35;
 }
 .chat-meet-option-chevron {
