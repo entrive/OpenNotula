@@ -2,10 +2,15 @@ import { Component, createRef, type ReactNode } from "react";
 import { getTransition, type WorkspaceView } from "./workspace-view";
 
 type Props = { view: WorkspaceView; morphing: boolean; children: ReactNode };
-type StageSnapshot = { content: HTMLElement; scrollTops: number[] };
+type StageSnapshot = {
+	content: HTMLElement;
+	scrollTops: number[];
+	opacity: number;
+};
 
 const scrollAreas =
 	".meetings-scroll, .chat-stage-scroll, .chat-message-scroll";
+const ease = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 export class WorkspaceTransition extends Component<Props> {
 	private content = createRef<HTMLDivElement>();
@@ -18,18 +23,27 @@ export class WorkspaceTransition extends Component<Props> {
 		if (
 			!content ||
 			kind === "none" ||
-			(kind === "morph" && this.props.morphing) ||
-			window.matchMedia("(prefers-reduced-motion: reduce)").matches
+			(kind === "morph" && this.props.morphing)
 		)
 			return null;
 
-		// The leaving panel is replaced in the same commit as the destination.
+		// While a fade is still running the content can be invisible and the
+		// clone above it is what the user sees. Snapshot that layer and keep
+		// its painted opacity so an interruption continues instead of snapping
+		// back to full.
 		const outgoing = this.outgoing.current;
-		const source =
-			outgoing?.firstElementChild instanceof HTMLElement &&
-			Number.parseFloat(getComputedStyle(content).opacity) < 0.05
+		const outgoingChild =
+			outgoing?.firstElementChild instanceof HTMLElement
 				? outgoing.firstElementChild
-				: content;
+				: null;
+		const contentOpacity =
+			Number.parseFloat(getComputedStyle(content).opacity) || 0;
+		const source =
+			outgoingChild && contentOpacity < 0.05 ? outgoingChild : content;
+		const opacity =
+			source === outgoingChild && outgoing
+				? Number.parseFloat(getComputedStyle(outgoing).opacity) || 0
+				: contentOpacity;
 		const snapshot = source.cloneNode(true) as HTMLElement;
 		for (const node of snapshot.querySelectorAll("[id]"))
 			node.removeAttribute("id");
@@ -37,7 +51,7 @@ export class WorkspaceTransition extends Component<Props> {
 			source.querySelectorAll(scrollAreas),
 			(area) => area.scrollTop,
 		);
-		return { content: snapshot, scrollTops };
+		return { content: snapshot, scrollTops, opacity };
 	}
 
 	componentDidUpdate(
@@ -55,29 +69,24 @@ export class WorkspaceTransition extends Component<Props> {
 		snapshot.content.querySelectorAll(scrollAreas).forEach((area, index) => {
 			area.scrollTop = snapshot.scrollTops[index];
 		});
+		const reduced = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		// Both layers share the window so the old panel never disappears before
+		// the new one is painted; opacity only, so nothing can shift.
 		const exit = outgoing.animate(
-			[
-				{ opacity: 1, transform: "translateY(0)" },
-				{ opacity: 0, transform: "translateY(-4px)" },
-			],
+			[{ opacity: snapshot.opacity }, { opacity: 0 }],
 			{
-				duration: 100,
-				easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+				duration: reduced ? 120 : 200,
+				easing: ease,
 				fill: "forwards",
 			},
 		);
-		const enter = content.animate(
-			[
-				{ opacity: 0, transform: "translateY(6px)" },
-				{ opacity: 1, transform: "translateY(0)" },
-			],
-			{
-				delay: 100,
-				duration: 180,
-				easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-				fill: "both",
-			},
-		);
+		const enter = content.animate([{ opacity: 0 }, { opacity: 1 }], {
+			duration: reduced ? 120 : 240,
+			easing: ease,
+			fill: "both",
+		});
 		const animations = [exit, enter];
 		this.animations = animations;
 		void exit.finished

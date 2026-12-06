@@ -1065,10 +1065,14 @@ export function AppShell() {
 		if (showMeetings) {
 			cancelMorph();
 			rememberComposerHeight();
-			setMode(nextMode);
-			update?.();
+			// Route and mode must land in the same commit; a render in between
+			// would show the meet tab with the meetings page still mounted.
+			flushSync(() => {
+				setMode(nextMode);
+				update?.();
+				router.push("/app");
+			});
 			setNotice("");
-			router.push("/app");
 			return;
 		}
 		switchMode(nextMode, selectConversation ?? activeId, update);
@@ -1701,12 +1705,14 @@ export function AppShell() {
 
 	function cancelMorph() {
 		transitionGenRef.current += 1;
+		// Drop the exiting elements before cancelling their filled animations,
+		// otherwise they paint once at their base opacity over the destination.
+		flushSync(() => setIsMorphing(false));
 		for (const { anim, element } of activeAnimationsRef.current) {
 			anim.cancel();
 			element.style.willChange = "";
 		}
 		activeAnimationsRef.current = [];
-		setIsMorphing(false);
 	}
 
 	function switchMode(
@@ -1763,9 +1769,6 @@ export function AppShell() {
 		};
 
 		const firstOrbRect = orbRef.current?.getBoundingClientRect() ?? null;
-		const firstOrbShadow = orbRef.current
-			? getComputedStyle(orbRef.current).boxShadow
-			: "none";
 		const firstHeadingRect =
 			headingWrapRef.current?.getBoundingClientRect() ?? null;
 		const chatHeadingSnap = snap(chatHeadingRef.current);
@@ -1833,25 +1836,16 @@ export function AppShell() {
 				(lastOrb.top + lastOrb.height / 2);
 			const sx = lastOrb.width ? firstOrbRect.width / lastOrb.width : 1;
 			const sy = lastOrb.height ? firstOrbRect.height / lastOrb.height : 1;
-			const targetShadow = getComputedStyle(orbEl).boxShadow;
 			track(
 				orbEl,
 				[
 					{
 						transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
-						boxShadow:
-							firstOrbShadow === "none"
-								? "0 0 40px transparent"
-								: firstOrbShadow,
 					},
-					{
-						transform: "translate3d(0, 0, 0) scale(1, 1)",
-						boxShadow:
-							targetShadow === "none" ? "0 0 40px transparent" : targetShadow,
-					},
+					{ transform: "translate3d(0, 0, 0) scale(1, 1)" },
 				],
 				{ duration: 480, easing: ease },
-				"transform, box-shadow",
+				"transform",
 			);
 		}
 
@@ -2046,7 +2040,7 @@ export function AppShell() {
 							opacity: composerSnap.opacity,
 							transform: `translate3d(0, ${dy}px, 0)`,
 						},
-						{ opacity: 0, transform: `translate3d(0, ${dy + 24}px, 0)` },
+						{ opacity: 0, transform: `translate3d(0, ${dy + 16}px, 0)` },
 					],
 					{ duration: 240, easing: ease, fill: "both" },
 				);
@@ -2058,7 +2052,7 @@ export function AppShell() {
 				const dy =
 					interrupted && composerSnap
 						? composerSnap.rect.top - lastComposer.top
-						: 24;
+						: 16;
 				track(
 					composerEl,
 					[
