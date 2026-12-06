@@ -1919,7 +1919,7 @@ body {
 	overflow-x: hidden;
 	overscroll-behavior: contain;
 	scrollbar-width: none;
-	padding-block-end: 2rem;
+	padding-block-end: 0.75rem;
 }
 .chat-search {
 	min-inline-size: 0;
@@ -1971,7 +1971,7 @@ body {
 	min-block-size: 2.125rem;
 	padding-inline: 0.875rem;
 	border: 0;
-	border-radius: 999px;
+	border-radius: 0.75rem;
 	background: transparent;
 	color: var(--app-ink);
 	text-align: start;
@@ -2263,12 +2263,22 @@ body {
 	outline-offset: 1px;
 }
 .chat-profile {
+	--chat-profile-pad-y: 1rem;
+	--chat-profile-pad-x: 0.5rem;
+	--chat-profile-avatar: 2.5rem;
+	--chat-profile-gap: 0.75rem;
+	--chat-profile-h: 4.75rem;
 	position: relative;
 	z-index: 1;
-	gap: 0.75rem;
+	box-sizing: border-box;
+	gap: var(--chat-profile-gap);
 	flex-shrink: 0;
-	min-block-size: 3.5rem;
-	padding: 0 0.5rem max(1.75rem, env(safe-area-inset-bottom));
+	min-block-size: var(--chat-profile-h);
+	padding: var(--chat-profile-pad-y) var(--chat-profile-pad-x);
+	padding-block-end: max(
+		var(--chat-profile-pad-y),
+		env(safe-area-inset-bottom)
+	);
 	background: var(--app-canvas);
 }
 .chat-profile-avatar,
@@ -2283,21 +2293,30 @@ body {
 	font-family: Inter_600SemiBold, sans-serif;
 }
 .chat-profile-avatar {
-	inline-size: 2.5rem;
-	block-size: 2.5rem;
+	inline-size: var(--chat-profile-avatar);
+	block-size: var(--chat-profile-avatar);
 	color: transparent;
 }
 .chat-profile > div:nth-child(2) {
 	display: grid;
-	flex: 1;
-	gap: 0.1rem;
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	gap: 0.125rem;
 }
 .chat-profile strong {
 	font-family: Inter_600SemiBold, sans-serif;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .chat-profile > div:nth-child(2) > span {
 	color: var(--app-secondary-ink);
 	font-size: 0.75rem;
+}
+.chat-profile > .chat-icon-button {
+	flex: 0 0 auto;
+	min-inline-size: 2.75rem;
+	min-block-size: 2.75rem;
 }
 
 .chat-main {
@@ -2668,20 +2687,6 @@ body {
 	font-weight: 600;
 	line-height: 1.25;
 	letter-spacing: -0.01em;
-}
-.chat-meet-badge {
-	display: inline-flex;
-	align-items: center;
-	block-size: 1.25rem;
-	padding: 0 0.4375rem;
-	border-radius: 0.4375rem;
-	background: var(--app-brand);
-	color: var(--app-on-action);
-	font-size: 0.6875rem;
-	font-weight: 700;
-	line-height: 1;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
 }
 .chat-meet-option-desc {
 	color: var(--app-secondary-ink);
@@ -4466,8 +4471,7 @@ body {
 		font-size: 0.95rem;
 	}
 	.chat-profile-avatar {
-		inline-size: 2.7rem;
-		block-size: 2.7rem;
+		--chat-profile-avatar: 2.7rem;
 	}
 	.chat-profile strong {
 		font-size: 1rem;
@@ -4705,12 +4709,6 @@ body {
 		}
 		.chat-meet-option-title strong {
 			font-size: 0.9375rem;
-		}
-		.chat-meet-badge {
-			block-size: 1.25rem;
-			padding: 0 0.4375rem;
-			border-radius: 0.4375rem;
-			font-size: 0.6875rem;
 		}
 		.chat-meet-option-desc {
 			font-size: 0.75rem;

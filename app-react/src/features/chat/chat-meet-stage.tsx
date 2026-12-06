@@ -10,7 +10,6 @@ import {
 export type MeetingOption = {
 	id: "google-meet" | "microsoft-teams" | "zoom" | "in-person";
 	name: string;
-	badge?: string;
 	description: string;
 	icon: ComponentType;
 };
@@ -29,21 +28,18 @@ export const MEETING_OPTIONS: readonly MeetingOption[] = [
 	{
 		id: "google-meet",
 		name: "Google Meets",
-		badge: "BOTS",
 		description: "Tambahkan agent ke google meets",
 		icon: MeetMark,
 	},
 	{
 		id: "microsoft-teams",
 		name: "Microsoft Teams",
-		badge: "BOTS",
 		description: "Tambahkan agent ke microsoft teams",
 		icon: TeamsMark,
 	},
 	{
 		id: "zoom",
 		name: "Zoom Meeting",
-		badge: "BOTS",
 		description: "Tambahkan agent ke zoom meets",
 		icon: ZoomMark,
 	},
@@ -83,9 +79,7 @@ export function MeetOptionsList({
 		>
 			{MEETING_OPTIONS.map((option) => {
 				const Icon = option.icon;
-				const accessibleName = option.badge
-					? `${option.name}, ${option.badge}, ${option.description}`
-					: `${option.name}, ${option.description}`;
+				const accessibleName = `${option.name}, ${option.description}`;
 				return (
 					<button
 						key={option.id}
@@ -100,9 +94,6 @@ export function MeetOptionsList({
 						<span className="chat-meet-option-copy">
 							<span className="chat-meet-option-title">
 								<strong>{option.name}</strong>
-								{option.badge && (
-									<span className="chat-meet-badge">{option.badge}</span>
-								)}
 							</span>
 							<span className="chat-meet-option-desc">
 								{option.description}
