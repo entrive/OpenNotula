@@ -1063,6 +1063,7 @@ export function AppShell() {
 		update?: () => void,
 	) {
 		if (showMeetings) {
+			cancelMorph();
 			rememberComposerHeight();
 			setMode(nextMode);
 			update?.();
@@ -1900,7 +1901,7 @@ export function AppShell() {
 						filter: "blur(4px)",
 					},
 				],
-				{ duration: 160, easing: ease, fill: "both" },
+				{ duration: 130, easing: ease, fill: "both" },
 				"transform, opacity, filter",
 			);
 		}
@@ -1924,8 +1925,8 @@ export function AppShell() {
 					},
 				],
 				{
-					delay: interrupted ? 0 : 120,
-					duration: 280,
+					delay: interrupted ? 0 : 140,
+					duration: 240,
 					easing: ease,
 					fill: "both",
 				},
@@ -1956,7 +1957,7 @@ export function AppShell() {
 							transform: `translate3d(${dx}px, ${dy - 12}px, 0)`,
 						},
 					],
-					{ delay: index * 40, duration: 200, easing: ease, fill: "both" },
+					{ delay: index * 15, duration: 100, easing: ease, fill: "both" },
 				);
 			} else {
 				const interrupted = Boolean(first && first.opacity > 0.01);
@@ -1972,8 +1973,8 @@ export function AppShell() {
 						{ opacity: 1, transform: "translate3d(0, 0, 0)" },
 					],
 					{
-						delay: interrupted ? 0 : 140 + index * 40,
-						duration: 260,
+						delay: interrupted ? 0 : 160 + index * 35,
+						duration: 220,
 						easing: ease,
 						fill: "both",
 					},
@@ -2002,8 +2003,8 @@ export function AppShell() {
 						{ opacity: 1, transform: "translate3d(0, 0, 0)" },
 					],
 					{
-						delay: interrupted ? 0 : 180 + index * 60,
-						duration: 160,
+						delay: interrupted ? 0 : 160 + index * 45,
+						duration: 180,
 						easing: ease,
 						fill: "both",
 					},
@@ -2024,8 +2025,8 @@ export function AppShell() {
 						},
 					],
 					{
-						delay: (optButtons.length - 1 - index) * 40,
-						duration: 180,
+						delay: (optButtons.length - 1 - index) * 12,
+						duration: 95,
 						easing: ease,
 						fill: "both",
 					},

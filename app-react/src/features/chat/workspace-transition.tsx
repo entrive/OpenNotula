@@ -24,11 +24,17 @@ export class WorkspaceTransition extends Component<Props> {
 			return null;
 
 		// The leaving panel is replaced in the same commit as the destination.
-		const snapshot = content.cloneNode(true) as HTMLElement;
+		const outgoing = this.outgoing.current;
+		const source =
+			outgoing?.firstElementChild instanceof HTMLElement &&
+			Number.parseFloat(getComputedStyle(content).opacity) < 0.05
+				? outgoing.firstElementChild
+				: content;
+		const snapshot = source.cloneNode(true) as HTMLElement;
 		for (const node of snapshot.querySelectorAll("[id]"))
 			node.removeAttribute("id");
 		const scrollTops = Array.from(
-			content.querySelectorAll(scrollAreas),
+			source.querySelectorAll(scrollAreas),
 			(area) => area.scrollTop,
 		);
 		return { content: snapshot, scrollTops };
@@ -49,18 +55,36 @@ export class WorkspaceTransition extends Component<Props> {
 		snapshot.content.querySelectorAll(scrollAreas).forEach((area, index) => {
 			area.scrollTop = snapshot.scrollTops[index];
 		});
-		const visible = { opacity: 1, transform: "translateY(0)" };
-		const faded = { opacity: 0, transform: "translateY(8px)" };
-		const options = {
-			duration: 200,
-			easing: "ease-out",
-			fill: "both",
-		} as const;
-		const animations = [
-			outgoing.animate([visible, faded], options),
-			content.animate([faded, visible], options),
-		];
+		const exit = outgoing.animate(
+			[
+				{ opacity: 1, transform: "translateY(0)" },
+				{ opacity: 0, transform: "translateY(-4px)" },
+			],
+			{
+				duration: 100,
+				easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+				fill: "forwards",
+			},
+		);
+		const enter = content.animate(
+			[
+				{ opacity: 0, transform: "translateY(6px)" },
+				{ opacity: 1, transform: "translateY(0)" },
+			],
+			{
+				delay: 100,
+				duration: 180,
+				easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+				fill: "both",
+			},
+		);
+		const animations = [exit, enter];
 		this.animations = animations;
+		void exit.finished
+			.then(() => {
+				if (this.animations === animations) outgoing.replaceChildren();
+			})
+			.catch(() => undefined);
 		void Promise.allSettled(
 			animations.map((animation) => animation.finished),
 		).then(() => {
