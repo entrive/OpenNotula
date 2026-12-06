@@ -2427,7 +2427,7 @@ body {
 	--meet-heading-size: 1.5rem;
 	--meet-heading-lh: 1.3;
 	--meet-heading-gap: 1.25rem;
-	--meet-list-gap: clamp(1rem, 2.8dvh, 1.5rem);
+	--meet-list-gap: 1.75rem;
 	--meet-card-gap: 0.625rem;
 	--meet-card-h: 4rem;
 	--meet-card-radius: 0.75rem;
@@ -2556,6 +2556,9 @@ body {
 	align-items: center;
 	inline-size: 100%;
 }
+.chat-stage.is-meet .chat-stage-body {
+	padding-block-start: var(--meet-list-gap);
+}
 .chat-suggestions {
 	display: flex;
 	flex-wrap: wrap;
@@ -2590,13 +2593,11 @@ body {
 }
 .chat-meet-options-wrap {
 	inline-size: 100%;
-	margin-block-start: var(--meet-list-gap);
 }
 .chat-meet-options-wrap.is-exiting {
 	position: absolute;
 	inset-block-start: 0;
 	inset-inline: 0;
-	margin-block-start: 0;
 	pointer-events: none;
 }
 .chat-meet-options {
