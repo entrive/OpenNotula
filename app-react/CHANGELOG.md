@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Add Your Meetings to the chat workspace with a local preview, search, date sorting, and a shortcut to Meet.
+
+### Fixed
+
+- Give Your Meetings its own route and keep Meet navigation in sync with the sidebar and workspace transitions.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

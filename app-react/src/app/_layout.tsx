@@ -53,7 +53,7 @@ export default function RootLayout() {
 						<Stack screenOptions={{ headerShown: false }}>
 							<Stack.Screen name="index" options={{ title: "Meeting Agent" }} />
 							<Stack.Screen
-								name="app"
+								name="(workspace)"
 								options={{ title: "Meeting Agent", animation: "fade" }}
 							/>
 							<Stack.Screen

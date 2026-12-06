@@ -1,21 +1,31 @@
-import { useRouter } from "expo-router";
+import { Slot, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { MeetAgentsStep } from "../components/onboarding/meet-agents-step";
-import { OnboardingLayout } from "../components/onboarding/onboarding-layout";
-import { WhereAgentsWorkStep } from "../components/onboarding/where-agents-work-step";
-import { AppShell } from "../features/chat/app-shell";
+import { MeetAgentsStep } from "../../components/onboarding/meet-agents-step";
+import { OnboardingLayout } from "../../components/onboarding/onboarding-layout";
+import { WhereAgentsWorkStep } from "../../components/onboarding/where-agents-work-step";
+import { AppShell } from "../../features/chat/app-shell";
+import { WorkspaceProvider } from "../../features/chat/workspace-state";
 import {
 	completeOnboarding,
 	isNewUser,
-} from "../features/onboarding/onboarding-state";
-import { transitionWithAgentMorph } from "../features/onboarding/onboarding-transition";
+} from "../../features/onboarding/onboarding-state";
+import { transitionWithAgentMorph } from "../../features/onboarding/onboarding-transition";
 
 const onboardingSteps = [
 	{ id: "meet-agents" },
 	{ id: "where-agents-work" },
 ] as const;
 
-export default function AppHome() {
+export default function WorkspaceLayout() {
+	return (
+		<WorkspaceProvider>
+			<Slot />
+			<WorkspaceContent />
+		</WorkspaceProvider>
+	);
+}
+
+function WorkspaceContent() {
 	const router = useRouter();
 	const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
 	const [activeStep, setActiveStep] = useState(0);
@@ -23,14 +33,6 @@ export default function AppHome() {
 	useEffect(() => {
 		setShowOnboarding(isNewUser());
 	}, []);
-
-	useEffect(() => {
-		if (showOnboarding !== false) return;
-		const heading = document.querySelector<HTMLElement>(".chat-shell h1");
-		if (!heading) return;
-		heading.tabIndex = -1;
-		heading.focus({ preventScroll: true });
-	}, [showOnboarding]);
 
 	useEffect(() => {
 		if (!isLeaving) return;

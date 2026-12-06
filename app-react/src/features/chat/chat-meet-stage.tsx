@@ -109,6 +109,7 @@ export function MeetOptionsList({
 
 export function ChatMeetStage({
 	mode,
+	hidden,
 	isMorphing,
 	chatGreeting,
 	suggestions,
@@ -124,6 +125,7 @@ export function ChatMeetStage({
 	meetOptionsRef,
 }: {
 	mode: "chat" | "meet";
+	hidden: boolean;
 	isMorphing: boolean;
 	chatGreeting: string;
 	suggestions: readonly ChatSuggestionItem[];
@@ -143,9 +145,12 @@ export function ChatMeetStage({
 
 	return (
 		<section
+			hidden={hidden}
 			className={`chat-stage is-${mode}${isMorphing ? " is-morphing" : ""}`}
 			role="tabpanel"
-			id={mode === "chat" ? "chat-tabpanel" : "meet-tabpanel"}
+			id={
+				hidden ? undefined : mode === "chat" ? "chat-tabpanel" : "meet-tabpanel"
+			}
 			aria-labelledby={mode === "chat" ? "mode-tab-chat" : "mode-tab-meet"}
 		>
 			<div className="chat-stage-scroll" ref={stageScrollRef}>

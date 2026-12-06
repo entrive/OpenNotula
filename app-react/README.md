@@ -19,7 +19,7 @@ bun run build
 bun run preview
 ```
 
-Open `http://localhost:4173`. The build produces static files in `dist/`. A production static host should serve the generated HTML for each path, such as `/notes` and `/attachments`, with its standard clean-URL support.
+Open `http://localhost:4173`. The build produces static files in `dist/`. On a production static host, map `/app` and `/app/` to `app.html`, and `/meetings` and `/meetings/` to `meetings.html`. Keep query strings intact so legacy links can reach the client-side redirect. Other pages use the host's standard clean-URL support.
 
 ## Checks
 
