@@ -9,6 +9,7 @@
 ### Fixed
 
 - Give Your Meetings its own route and keep Meet navigation in sync with the sidebar and workspace transitions.
+- Use the same responsive layout, heading, search, and filter in Your Meetings and Integrations.
 
 ## [1.3.0] - 2026-11-29
 

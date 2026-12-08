@@ -5,6 +5,7 @@ const empty = { route: "/app", appMode: "chat", isEmptyNewChat: true };
 const thread = { ...empty, isEmptyNewChat: false };
 const meet = { ...empty, appMode: "meet" };
 const meetings = { ...empty, route: "/meetings" };
+const integrations = { ...empty, route: "/integrations" };
 
 test("derives a single sidebar destination from the workspace view", () => {
 	expect(activeSidebarItem(empty)).toEqual({ label: "New chat" });
@@ -15,6 +16,9 @@ test("derives a single sidebar destination from the workspace view", () => {
 	expect(activeSidebarItem({ ...meetings, appMode: "meet" })).toEqual({
 		label: "Your Meetings",
 	});
+	expect(activeSidebarItem({ ...integrations, appMode: "meet" })).toEqual({
+		label: "Integrations",
+	});
 });
 
 test("morphs between empty New chat and Meet, and crossfades other changed views", () => {
@@ -22,10 +26,15 @@ test("morphs between empty New chat and Meet, and crossfades other changed views
 	expect(getTransition(meet, empty)).toBe("morph");
 	expect(getTransition(meetings, meet)).toBe("crossfade");
 	expect(getTransition(meet, meetings)).toBe("crossfade");
+	expect(getTransition(integrations, meet)).toBe("crossfade");
+	expect(getTransition(empty, integrations)).toBe("crossfade");
 	expect(getTransition(thread, meet)).toBe("crossfade");
 	expect(getTransition(empty, thread)).toBe("crossfade");
 	expect(getTransition(meet, meet)).toBe("none");
 	expect(getTransition(meetings, { ...meetings, appMode: "meet" })).toBe(
 		"none",
 	);
+	expect(
+		getTransition(integrations, { ...integrations, appMode: "meet" }),
+	).toBe("none");
 });

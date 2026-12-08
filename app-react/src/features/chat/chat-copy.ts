@@ -59,7 +59,7 @@ export const chatCopy = {
 		nav: {
 			"New chat": "New chat",
 			"Your Meetings": "Your Meetings",
-			Integration: "Integration",
+			Integrations: "Integrations",
 			Automation: "Automation",
 			"Plugin and Skills": "Plugin and Skills",
 			"Voice Recognition": "Voice Recognition",
@@ -125,7 +125,7 @@ export const chatCopy = {
 		nav: {
 			"New chat": "Chat baru",
 			"Your Meetings": "Meeting Anda",
-			Integration: "Integrasi",
+			Integrations: "Integrations",
 			Automation: "Otomatisasi",
 			"Plugin and Skills": "Plugin dan Skill",
 			"Voice Recognition": "Pengenalan suara",

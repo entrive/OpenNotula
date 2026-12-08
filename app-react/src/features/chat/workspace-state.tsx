@@ -9,9 +9,13 @@ const WorkspaceContext = createContext<{
 } | null>(null);
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-	const pathname = usePathname();
-	const route =
-		pathname.replace(/\/+$/, "") === "/meetings" ? "/meetings" : "/app";
+	const pathname = usePathname().replace(/\/+$/, "");
+	const route: WorkspaceRoute =
+		pathname === "/meetings"
+			? "/meetings"
+			: pathname === "/integrations"
+				? "/integrations"
+				: "/app";
 	const [appMode, setAppMode] = useState<AppMode>("chat");
 	return (
 		<WorkspaceContext.Provider value={{ route, appMode, setAppMode }}>

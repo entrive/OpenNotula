@@ -9,7 +9,7 @@ type StageSnapshot = {
 };
 
 const scrollAreas =
-	".meetings-scroll, .chat-stage-scroll, .chat-message-scroll";
+	".workspace-list-scroll, .chat-stage-scroll, .chat-message-scroll";
 const ease = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 export class WorkspaceTransition extends Component<Props> {

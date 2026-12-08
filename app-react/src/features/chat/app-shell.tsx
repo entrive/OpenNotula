@@ -50,6 +50,8 @@ import {
 } from "../../components/meeting-invite-sheet";
 import { type DismissSheet, Sheet } from "../../components/sheet";
 import { WorkspaceMenu } from "../../components/workspace-menu";
+import { integrationsCopy } from "../integrations/integration-copy";
+import { IntegrationsPage } from "../integrations/integrations-page";
 import { MOCK_MEETINGS } from "../meetings/meeting-data";
 import { MEETINGS_TITLE, MeetingsPage } from "../meetings/meetings-page";
 import { formatAttachmentName } from "./attachment-utils";
@@ -114,7 +116,7 @@ const suggestions = [
 const navigation = [
 	{ label: "New chat", icon: SquarePen },
 	{ label: "Your Meetings", icon: Inbox },
-	{ label: "Integration", icon: Grid2X2 },
+	{ label: "Integrations", icon: Grid2X2 },
 	{ label: "Automation", icon: Unplug },
 	{ label: "Plugin and Skills", icon: Sparkles },
 	{ label: "Voice Recognition", icon: AudioLines },
@@ -645,7 +647,9 @@ export function AppShell() {
 	const workspaceFocused = useIsFocused();
 	const { route, appMode: mode, setAppMode: setMode } = useWorkspace();
 	const showMeetings = route === "/meetings";
-	const tabMode = showMeetings ? "chat" : mode;
+	const showIntegrations = route === "/integrations";
+	const showSubpage = showMeetings || showIntegrations;
+	const tabMode = showSubpage ? "chat" : mode;
 	const [saved] = useState(loadSaved);
 	const [conversations, setConversations] = useState<ChatConversation[]>(
 		saved.conversations,
@@ -766,20 +770,30 @@ export function AppShell() {
 		lastPage.current = route;
 		document.title = showMeetings
 			? "Your Meetings | Meeting Agent"
-			: "Meeting Agent";
-		const title = showMeetings
-			? document.querySelector<HTMLElement>(
-					window.matchMedia("(width < 640px)").matches
-						? ".meetings-mobile-title"
-						: ".meetings-heading h1",
-				)
-			: mode === "meet"
-				? meetHeadingRef.current
-				: hasThread
-					? conversationSectionRef.current
-					: chatHeadingRef.current;
+			: showIntegrations
+				? "Integrations"
+				: "Meeting Agent";
+		const title =
+			showMeetings || showIntegrations
+				? document.querySelector<HTMLElement>(
+						window.matchMedia("(width < 640px)").matches
+							? ".meetings-mobile-title"
+							: ".workspace-list-heading h1",
+					)
+				: mode === "meet"
+					? meetHeadingRef.current
+					: hasThread
+						? conversationSectionRef.current
+						: chatHeadingRef.current;
 		title?.focus({ preventScroll: true });
-	}, [route, showMeetings, mode, hasThread, workspaceFocused]);
+	}, [
+		route,
+		showMeetings,
+		showIntegrations,
+		mode,
+		hasThread,
+		workspaceFocused,
+	]);
 	const isMessageGenerating = (message: ChatMessage) =>
 		activeThread[activeThread.findIndex((item) => item.id === message.id) + 1]
 			?.status === "pending";
@@ -1062,7 +1076,7 @@ export function AppShell() {
 		selectConversation?: string,
 		update?: () => void,
 	) {
-		if (showMeetings) {
+		if (showSubpage) {
 			cancelMorph();
 			rememberComposerHeight();
 			// Route and mode must land in the same commit; a render in between
@@ -2165,6 +2179,11 @@ export function AppShell() {
 										if (!showMeetings) router.push("/meetings");
 										setSidebarOpen(false);
 										setNotice("");
+									} else if (label === "Integrations") {
+										cancelMorph();
+										if (!showIntegrations) router.push("/integrations");
+										setSidebarOpen(false);
+										setNotice("");
 									} else
 										setNotice(`${label} is not part of this chat preview.`);
 								}}
@@ -2241,7 +2260,7 @@ export function AppShell() {
 				</footer>
 			</aside>
 			<main className="chat-main">
-				<header className={`chat-topbar${showMeetings ? " is-meetings" : ""}`}>
+				<header className={`chat-topbar${showSubpage ? " is-meetings" : ""}`}>
 					<div className="chat-topbar-start">
 						<button
 							type="button"
@@ -2261,7 +2280,7 @@ export function AppShell() {
 						>
 							<Menu size={20} />
 						</button>
-						{!showMeetings && active && activeThread.length > 0 && (
+						{!showSubpage && active && activeThread.length > 0 && (
 							<div
 								className={`chat-topbar-title-wrap${mode === "meet" ? " is-hidden-mode" : ""}`}
 								inert={mode === "meet" || undefined}
@@ -2295,9 +2314,9 @@ export function AppShell() {
 							</div>
 						)}
 					</div>
-					{showMeetings && (
+					{showSubpage && (
 						<h1 className="meetings-mobile-title" tabIndex={-1}>
-							{MEETINGS_TITLE}
+							{showMeetings ? MEETINGS_TITLE : integrationsCopy[language].title}
 						</h1>
 					)}
 					<div
@@ -2379,9 +2398,16 @@ export function AppShell() {
 							onNotice={setNotice}
 						/>
 					)}
+					{showIntegrations && (
+						<IntegrationsPage
+							accountName={accountName}
+							language={language}
+							onNotice={setNotice}
+						/>
+					)}
 					<div
-						className={`chat-stage-host${showMeetings ? " is-obscured" : ""}`}
-						inert={showMeetings || undefined}
+						className={`chat-stage-host${showSubpage ? " is-obscured" : ""}`}
+						inert={showSubpage || undefined}
 					>
 						<ChatMeetStage
 							mode={mode}
