@@ -98,18 +98,23 @@ export function filterIntegrations(
 	query = "",
 ): IntegrationRecord[] {
 	const normalized = query.trim().toLocaleLowerCase();
-	return items.filter((item) => {
-		const matchesTab =
-			tab === "all"
-				? true
-				: tab === "connected"
-					? item.status === "connected"
-					: item.category === tab;
-		if (!matchesTab) return false;
-		if (!normalized) return true;
-		return (
-			item.name.toLocaleLowerCase().includes(normalized) ||
-			item.description.toLocaleLowerCase().includes(normalized)
+	return items
+		.filter((item) => {
+			const matchesTab =
+				tab === "all"
+					? true
+					: tab === "connected"
+						? item.status === "connected"
+						: item.category === tab;
+			if (!matchesTab) return false;
+			if (!normalized) return true;
+			return (
+				item.name.toLocaleLowerCase().includes(normalized) ||
+				item.description.toLocaleLowerCase().includes(normalized)
+			);
+		})
+		.sort(
+			(a, b) =>
+				Number(b.status === "connected") - Number(a.status === "connected"),
 		);
-	});
 }

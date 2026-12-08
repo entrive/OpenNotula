@@ -1,123 +1,12 @@
 // biome-ignore-all lint/correctness/noReactNativeRawText: This view renders SVG in the browser DOM.
 import type { IntegrationIconId } from "./integration-registry";
 
-// TODO: ganti dengan asset resmi
 function ClaudeMark() {
-	return (
-		<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-			<g transform="translate(16 16)" fill="#D97757">
-				<rect x="-1.1" y="-12" width="2.2" height="8" rx="1.1" />
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(30)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(60)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(90)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(120)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(150)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(180)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(210)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(240)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(270)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(300)"
-				/>
-				<rect
-					x="-1.1"
-					y="-12"
-					width="2.2"
-					height="8"
-					rx="1.1"
-					transform="rotate(330)"
-				/>
-				<circle r="3.4" />
-			</g>
-		</svg>
-	);
+	return <img src="/icons/integrations/claude.svg" alt="" />;
 }
 
-// TODO: ganti dengan asset resmi
 function ChatGptMark() {
-	return (
-		<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-			<g
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="1.75"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			>
-				<path d="M16 5.2a4.6 4.6 0 0 1 4.1 2.5l3.3 1.9a4.6 4.6 0 0 1 2 5.9l-.3.6a4.6 4.6 0 0 1-1.9 5.9l-3.3 1.9a4.6 4.6 0 0 1-6.2 1.8l-.6-.3a4.6 4.6 0 0 1-5.9-1.9l-1.9-3.3a4.6 4.6 0 0 1 1.8-6.2l.3-.5a4.6 4.6 0 0 1 1.9-5.9l3.3-1.9A4.6 4.6 0 0 1 16 5.2Z" />
-				<polygon points="16,11.6 19.8,13.8 19.8,18.2 16,20.4 12.2,18.2 12.2,13.8" />
-				<path d="M16 11.6V6.2M19.8 13.8l4.7-2.7M19.8 18.2l4.7 2.7M16 20.4v5.4M12.2 18.2l-4.7 2.7M12.2 13.8L7.5 11.1" />
-			</g>
-		</svg>
-	);
+	return <img src="/icons/integrations/chatgpt.svg" alt="" />;
 }
 
 // TODO: ganti dengan asset resmi

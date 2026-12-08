@@ -24,7 +24,12 @@ describe("integrations registry and filtering", () => {
 	});
 
 	test("filters by all, connected, and category tabs", () => {
-		expect(filterIntegrations(items, "all")).toHaveLength(4);
+		expect(filterIntegrations(items, "all").map((item) => item.id)).toEqual([
+			"whatsapp",
+			"google-calendar",
+			"claude",
+			"chatgpt",
+		]);
 		expect(
 			filterIntegrations(items, "connected").map((item) => item.id),
 		).toEqual(["whatsapp", "google-calendar"]);
@@ -44,6 +49,16 @@ describe("integrations registry and filtering", () => {
 		expect(
 			filterIntegrations(items, "connected", "calendar").map((item) => item.id),
 		).toEqual(["google-calendar"]);
+	});
+
+	test("moves a newly connected integration above Connect results", () => {
+		const modified = items.map((item) =>
+			item.id === "chatgpt" ? { ...item, status: "connected" } : item,
+		);
+		expect(
+			filterIntegrations(modified, "ai", "meetings").map(({ id }) => id),
+		).toEqual(["chatgpt", "claude"]);
+		expect(modified.map(({ id }) => id)).toEqual(items.map(({ id }) => id));
 	});
 
 	test("excludes connecting, disconnected, and error cards from connected count", () => {

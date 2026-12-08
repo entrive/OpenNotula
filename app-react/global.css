@@ -5262,7 +5262,8 @@ body {
 	color: var(--int-text);
 }
 
-.integrations-tile svg {
+.integrations-tile svg,
+.integrations-tile img {
 	inline-size: var(--int-tile-icon);
 	block-size: var(--int-tile-icon);
 }
