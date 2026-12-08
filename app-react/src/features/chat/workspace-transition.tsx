@@ -23,6 +23,7 @@ export class WorkspaceTransition extends Component<Props> {
 		if (
 			!content ||
 			kind === "none" ||
+			kind === "fade" ||
 			(kind === "morph" && this.props.morphing)
 		)
 			return null;
@@ -59,19 +60,29 @@ export class WorkspaceTransition extends Component<Props> {
 		_state: unknown,
 		snapshot: StageSnapshot | null,
 	) {
-		if (getTransition(previous.view, this.props.view) === "none") return;
+		const kind = getTransition(previous.view, this.props.view);
+		if (kind === "none") return;
 		this.cancel();
 		const content = this.content.current;
 		const outgoing = this.outgoing.current;
-		if (!snapshot || !content || !outgoing) return;
+		if (!content || !outgoing) return;
+		const reduced = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+		if (kind === "fade") {
+			const enter = content.animate([{ opacity: 0.65 }, { opacity: 1 }], {
+				duration: reduced ? 120 : 200,
+				easing: ease,
+			});
+			this.animations = [enter];
+			return;
+		}
+		if (!snapshot) return;
 
 		outgoing.replaceChildren(snapshot.content);
 		snapshot.content.querySelectorAll(scrollAreas).forEach((area, index) => {
 			area.scrollTop = snapshot.scrollTops[index];
 		});
-		const reduced = window.matchMedia(
-			"(prefers-reduced-motion: reduce)",
-		).matches;
 		// Both layers share the window so the old panel never disappears before
 		// the new one is painted; opacity only, so nothing can shift.
 		const exit = outgoing.animate(

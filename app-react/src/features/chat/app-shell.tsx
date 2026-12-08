@@ -31,7 +31,6 @@ import Star from "lucide-react-native/icons/star";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import Trash2 from "lucide-react-native/icons/trash-2";
-import Unplug from "lucide-react-native/icons/unplug";
 import X from "lucide-react-native/icons/x";
 import {
 	type CSSProperties,
@@ -54,6 +53,8 @@ import { integrationsCopy } from "../integrations/integration-copy";
 import { IntegrationsPage } from "../integrations/integrations-page";
 import { MOCK_MEETINGS } from "../meetings/meeting-data";
 import { MEETINGS_TITLE, MeetingsPage } from "../meetings/meetings-page";
+import { pluginCopy } from "../plugins/plugin-copy";
+import { PluginsPage } from "../plugins/plugins-page";
 import { formatAttachmentName } from "./attachment-utils";
 import { localPreviewChat } from "./chat-adapter";
 import { chatCopy } from "./chat-copy";
@@ -117,7 +118,6 @@ const navigation = [
 	{ label: "New chat", icon: SquarePen },
 	{ label: "Your Meetings", icon: Inbox },
 	{ label: "Integrations", icon: Grid2X2 },
-	{ label: "Automation", icon: Unplug },
 	{ label: "Plugin and Skills", icon: Sparkles },
 	{ label: "Voice Recognition", icon: AudioLines },
 ];
@@ -648,7 +648,8 @@ export function AppShell() {
 	const { route, appMode: mode, setAppMode: setMode } = useWorkspace();
 	const showMeetings = route === "/meetings";
 	const showIntegrations = route === "/integrations";
-	const showSubpage = showMeetings || showIntegrations;
+	const showPlugins = route === "/plugins";
+	const showSubpage = route !== "/app";
 	const tabMode = showSubpage ? "chat" : mode;
 	const [saved] = useState(loadSaved);
 	const [conversations, setConversations] = useState<ChatConversation[]>(
@@ -760,6 +761,13 @@ export function AppShell() {
 		sidebarItem && "conversationId" in sidebarItem
 			? sidebarItem.conversationId
 			: null;
+	const subpageTitle = showMeetings
+		? MEETINGS_TITLE
+		: showIntegrations
+			? integrationsCopy[language].title
+			: showPlugins
+				? pluginCopy[language].title
+				: null;
 	const lastPage = useRef<WorkspaceRoute | null>(null);
 	useLayoutEffect(() => {
 		if (!workspaceFocused) {
@@ -770,26 +778,24 @@ export function AppShell() {
 		lastPage.current = route;
 		document.title = showMeetings
 			? "Your Meetings | Meeting Agent"
-			: showIntegrations
-				? "Integrations"
-				: "Meeting Agent";
-		const title =
-			showMeetings || showIntegrations
-				? document.querySelector<HTMLElement>(
-						window.matchMedia("(width < 640px)").matches
-							? ".meetings-mobile-title"
-							: ".workspace-list-heading h1",
-					)
-				: mode === "meet"
-					? meetHeadingRef.current
-					: hasThread
-						? conversationSectionRef.current
-						: chatHeadingRef.current;
+			: (subpageTitle ?? "Meeting Agent");
+		const title = showSubpage
+			? document.querySelector<HTMLElement>(
+					window.matchMedia("(width < 640px)").matches
+						? ".meetings-mobile-title"
+						: ".workspace-list-heading h1",
+				)
+			: mode === "meet"
+				? meetHeadingRef.current
+				: hasThread
+					? conversationSectionRef.current
+					: chatHeadingRef.current;
 		title?.focus({ preventScroll: true });
 	}, [
 		route,
 		showMeetings,
-		showIntegrations,
+		showSubpage,
+		subpageTitle,
 		mode,
 		hasThread,
 		workspaceFocused,
@@ -2112,7 +2118,7 @@ export function AppShell() {
 
 	return (
 		<div
-			className={`chat-shell${showMeetings ? " is-meetings" : ""}${sidebarOpen ? " sidebar-is-open" : ""}${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}
+			className={`chat-shell${showMeetings ? " is-meetings" : showPlugins ? " is-plugins" : ""}${sidebarOpen ? " sidebar-is-open" : ""}${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}
 		>
 			{sidebarOpen && (
 				<button
@@ -2182,6 +2188,11 @@ export function AppShell() {
 									} else if (label === "Integrations") {
 										cancelMorph();
 										if (!showIntegrations) router.push("/integrations");
+										setSidebarOpen(false);
+										setNotice("");
+									} else if (label === "Plugin and Skills") {
+										cancelMorph();
+										if (!showPlugins) router.push("/plugins");
 										setSidebarOpen(false);
 										setNotice("");
 									} else
@@ -2260,7 +2271,9 @@ export function AppShell() {
 				</footer>
 			</aside>
 			<main className="chat-main">
-				<header className={`chat-topbar${showSubpage ? " is-meetings" : ""}`}>
+				<header
+					className={`chat-topbar${showSubpage ? " is-meetings" : ""}${showPlugins ? " is-plugins" : ""}`}
+				>
 					<div className="chat-topbar-start">
 						<button
 							type="button"
@@ -2316,7 +2329,7 @@ export function AppShell() {
 					</div>
 					{showSubpage && (
 						<h1 className="meetings-mobile-title" tabIndex={-1}>
-							{showMeetings ? MEETINGS_TITLE : integrationsCopy[language].title}
+							{subpageTitle}
 						</h1>
 					)}
 					<div
@@ -2404,6 +2417,9 @@ export function AppShell() {
 							language={language}
 							onNotice={setNotice}
 						/>
+					)}
+					{showPlugins && (
+						<PluginsPage language={language} onNotice={setNotice} />
 					)}
 					<div
 						className={`chat-stage-host${showSubpage ? " is-obscured" : ""}`}
