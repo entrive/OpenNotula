@@ -10,6 +10,8 @@
 
 ### Fixed
 
+- Show the workspace header, including the sidebar toggle and mode switch, on both Chat and Meet; list pages keep the mobile drawer header.
+- Give Your Meetings, Integrations, and Plugin dan Skills more breathing room at the top of the page.
 - Give Your Meetings its own route and keep Meet navigation in sync with the sidebar and workspace transitions.
 - Use the same responsive layout, heading, search, and filter in Your Meetings and Integrations.
 - Show connected integrations first and use the ChatGPT and Claude product icons.

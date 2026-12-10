@@ -147,11 +147,11 @@ export function ChatMeetStage({
 		<section
 			hidden={hidden}
 			className={`chat-stage is-${mode}${isMorphing ? " is-morphing" : ""}`}
-			role="tabpanel"
+			role={mode === "chat" ? "tabpanel" : undefined}
 			id={
 				hidden ? undefined : mode === "chat" ? "chat-tabpanel" : "meet-tabpanel"
 			}
-			aria-labelledby={mode === "chat" ? "mode-tab-chat" : "mode-tab-meet"}
+			aria-labelledby={mode === "chat" ? "mode-tab-chat" : "meet-stage-title"}
 		>
 			<div className="chat-stage-scroll" ref={stageScrollRef}>
 				<div className="chat-stage-inner">
@@ -169,6 +169,7 @@ export function ChatMeetStage({
 						</h1>
 						<h1
 							ref={meetHeadingRef}
+							id="meet-stage-title"
 							className={`chat-stage-title is-meet${mode === "meet" ? " is-active" : ""}`}
 							inert={mode !== "meet" || undefined}
 							tabIndex={-1}

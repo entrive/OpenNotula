@@ -664,7 +664,8 @@ export function AppShell() {
 	const showIntegrations = route === "/integrations";
 	const showPlugins = route === "/plugins";
 	const showSubpage = route !== "/app";
-	const tabMode = showSubpage ? "chat" : mode;
+	const showTopbar = !showSubpage;
+	const tabMode = showTopbar ? mode : "chat";
 	const [saved] = useState(loadSaved);
 	const [conversations, setConversations] = useState<ChatConversation[]>(
 		saved.conversations,
@@ -775,7 +776,6 @@ export function AppShell() {
 	const chatTabRef = useRef<HTMLButtonElement>(null);
 	const meetTabRef = useRef<HTMLButtonElement>(null);
 	const tabIndicatorRef = useRef<HTMLSpanElement>(null);
-	const tabIndicatorReady = useRef(false);
 	const activeAnimationsRef = useRef<
 		{ anim: Animation; element: HTMLElement }[]
 	>([]);
@@ -809,14 +809,15 @@ export function AppShell() {
 			: showPlugins
 				? pluginCopy[language].title
 				: null;
-	const lastPage = useRef<WorkspaceRoute | null>(null);
+	const lastPage = useRef<WorkspaceRoute | "meet" | null>(null);
 	useLayoutEffect(() => {
 		if (!workspaceFocused) {
 			lastPage.current = null;
 			return;
 		}
-		if (lastPage.current === route) return;
-		lastPage.current = route;
+		const page = !showSubpage && mode === "meet" ? "meet" : route;
+		if (lastPage.current === page) return;
+		lastPage.current = page;
 		document.title = showMeetings
 			? "Your Meetings | Meeting Agent"
 			: (subpageTitle ?? "Meeting Agent");
@@ -901,6 +902,7 @@ export function AppShell() {
 	);
 
 	useLayoutEffect(() => {
+		if (!showTopbar) return;
 		const indicator = tabIndicatorRef.current;
 		const activeTab =
 			tabMode === "chat" ? chatTabRef.current : meetTabRef.current;
@@ -913,19 +915,16 @@ export function AppShell() {
 		};
 
 		sync();
-		if (!tabIndicatorReady.current) {
-			tabIndicatorReady.current = true;
-			requestAnimationFrame(() => {
-				indicator.dataset.ready = "true";
-			});
-		}
+		requestAnimationFrame(() => {
+			indicator.dataset.ready = "true";
+		});
 
 		if (typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver(sync);
 		observer.observe(listEl);
 		observer.observe(activeTab);
 		return () => observer.disconnect();
-	}, [tabMode]);
+	}, [showTopbar, tabMode]);
 
 	useLayoutEffect(() => {
 		const before = historyPositions.current;
@@ -2431,7 +2430,7 @@ export function AppShell() {
 			)}
 			<main className="chat-main">
 				<header
-					className={`chat-topbar${showSubpage ? " is-meetings" : ""}${showPlugins ? " is-plugins" : ""}`}
+					className={showTopbar ? "chat-topbar" : "workspace-mobile-header"}
 				>
 					<div className="chat-topbar-start">
 						<button
@@ -2445,12 +2444,8 @@ export function AppShell() {
 						>
 							<Menu aria-hidden />
 						</button>
-						{!showSubpage && active && activeThread.length > 0 && (
-							<div
-								className={`chat-topbar-title-wrap${mode === "meet" ? " is-hidden-mode" : ""}`}
-								inert={mode === "meet" || undefined}
-								aria-hidden={mode === "meet" || undefined}
-							>
+						{tabMode === "chat" && active && hasThread && (
+							<div className="chat-topbar-title-wrap">
 								<ConversationTitle
 									conversation={active}
 									copy={copy}
@@ -2484,76 +2479,80 @@ export function AppShell() {
 							{subpageTitle}
 						</h1>
 					)}
-					<div
-						ref={tablistRef}
-						className="chat-mode-switch"
-						role="tablist"
-						aria-label="App mode"
-						onKeyDown={(event) => {
-							if (
-								event.key !== "ArrowLeft" &&
-								event.key !== "ArrowRight" &&
-								event.key !== "Home" &&
-								event.key !== "End"
-							)
-								return;
-							event.preventDefault();
-							const next =
-								event.key === "Home"
-									? "chat"
-									: event.key === "End"
-										? "meet"
-										: tabMode === "chat"
-											? "meet"
-											: "chat";
-							selectWorkspaceMode(next);
-							(next === "chat" ? chatTabRef : meetTabRef).current?.focus();
-						}}
-					>
-						<span
-							ref={tabIndicatorRef}
-							className="chat-mode-indicator"
-							aria-hidden="true"
-						/>
-						<button
-							ref={chatTabRef}
-							id="mode-tab-chat"
-							type="button"
-							role="tab"
-							aria-selected={tabMode === "chat"}
-							aria-controls="chat-tabpanel"
-							tabIndex={tabMode === "chat" ? 0 : -1}
-							className={tabMode === "chat" ? "selected" : ""}
-							onClick={() => selectWorkspaceMode("chat")}
-						>
-							<MessageCircle size={17} />
-							{copy.chat}
-						</button>
-						<button
-							ref={meetTabRef}
-							id="mode-tab-meet"
-							type="button"
-							role="tab"
-							aria-selected={tabMode === "meet"}
-							aria-controls="meet-tabpanel"
-							tabIndex={tabMode === "meet" ? 0 : -1}
-							className={tabMode === "meet" ? "selected" : ""}
-							onClick={() => selectWorkspaceMode("meet")}
-						>
-							<Sparkles size={17} />
-							{copy.meet}
-						</button>
-					</div>
-					<div className="chat-topbar-end">
-						<button
-							type="button"
-							className="chat-user-avatar"
-							aria-label={`${accountName} account`}
-						>
-							{accountName.charAt(0).toUpperCase()}
-						</button>
-						{!showMeetings && toast}
-					</div>
+					{showTopbar && (
+						<>
+							<div
+								ref={tablistRef}
+								className="chat-mode-switch"
+								role="tablist"
+								aria-label="App mode"
+								onKeyDown={(event) => {
+									if (
+										event.key !== "ArrowLeft" &&
+										event.key !== "ArrowRight" &&
+										event.key !== "Home" &&
+										event.key !== "End"
+									)
+										return;
+									event.preventDefault();
+									const next =
+										event.key === "Home"
+											? "chat"
+											: event.key === "End"
+												? "meet"
+												: tabMode === "chat"
+													? "meet"
+													: "chat";
+									selectWorkspaceMode(next);
+									(next === "chat" ? chatTabRef : meetTabRef).current?.focus();
+								}}
+							>
+								<span
+									ref={tabIndicatorRef}
+									className="chat-mode-indicator"
+									aria-hidden="true"
+								/>
+								<button
+									ref={chatTabRef}
+									id="mode-tab-chat"
+									type="button"
+									role="tab"
+									aria-selected={tabMode === "chat"}
+									aria-controls="chat-tabpanel"
+									tabIndex={tabMode === "chat" ? 0 : -1}
+									className={tabMode === "chat" ? "selected" : ""}
+									onClick={() => selectWorkspaceMode("chat")}
+								>
+									<MessageCircle size={17} />
+									{copy.chat}
+								</button>
+								<button
+									ref={meetTabRef}
+									id="mode-tab-meet"
+									type="button"
+									role="tab"
+									aria-selected={tabMode === "meet"}
+									aria-controls="meet-tabpanel"
+									tabIndex={tabMode === "meet" ? 0 : -1}
+									className={tabMode === "meet" ? "selected" : ""}
+									onClick={() => selectWorkspaceMode("meet")}
+								>
+									<Sparkles size={17} />
+									{copy.meet}
+								</button>
+							</div>
+							<div className="chat-topbar-end">
+								<button
+									type="button"
+									className="chat-user-avatar"
+									aria-label={`${accountName} account`}
+								>
+									{accountName.charAt(0).toUpperCase()}
+								</button>
+								{toast}
+							</div>
+						</>
+					)}
 				</header>
 				<WorkspaceTransition view={workspaceView} morphing={isMorphing}>
 					{showMeetings && (
@@ -3031,7 +3030,7 @@ export function AppShell() {
 						</div>
 					</div>
 				</WorkspaceTransition>
-				{showMeetings && toast}
+				{!showTopbar && toast}
 			</main>
 			{invitePlatform && (
 				<MeetingInviteSheet
