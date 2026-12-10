@@ -6,6 +6,7 @@
 
 - Add Your Meetings to the chat workspace with a local preview, search, date sorting, and a shortcut to Meet.
 - Add the Plugin dan Skills preview catalog with combined search and filters.
+- Add a persistent desktop sidebar rail with keyboard-accessible navigation tooltips.
 
 ### Fixed
 
@@ -13,6 +14,7 @@
 - Use the same responsive layout, heading, search, and filter in Your Meetings and Integrations.
 - Show connected integrations first and use the ChatGPT and Claude product icons.
 - Let plugin cards fill the available grid width when a column is empty.
+- Share card spacing and surfaces across Meetings and Integrations.
 
 ## [1.3.0] - 2026-11-29
 

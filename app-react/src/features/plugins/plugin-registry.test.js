@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { pluginCopy } from "./plugin-copy";
 import { filterPlugins, PLUGIN_REGISTRY } from "./plugin-registry";
 
 test("matches plugin names and descriptions without case or surrounding space", () => {
@@ -28,4 +29,10 @@ test("combines search, kind, and installation status", () => {
 	expect(
 		filterPlugins(items, "unknown", { kind: "all", status: "all" }),
 	).toEqual([]);
+});
+
+test("builds subtitle using the sidebar profile name", () => {
+	expect(pluginCopy.en.subtitle("Rina")).toBe(
+		"Perluas kemampuan Rina dengan plugin dan skills.",
+	);
 });

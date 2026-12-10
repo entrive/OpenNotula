@@ -2,6 +2,7 @@
 import Check from "lucide-react-native/icons/check";
 import { useLayoutEffect, useRef, useState } from "react";
 import { AppButton } from "../../components/product";
+import { WorkspaceListCard } from "../../components/workspace-list-card";
 import { WorkspaceListPage } from "../../components/workspace-list-page";
 import {
 	type IntegrationConnector,
@@ -112,7 +113,7 @@ export function IntegrationCard({
 	onAction: (item: IntegrationRecord) => void;
 }) {
 	return (
-		<li className="integrations-card">
+		<WorkspaceListCard className="integrations-card">
 			<div className="integrations-tile" data-icon={item.icon}>
 				<IntegrationMark icon={item.icon} />
 			</div>
@@ -130,7 +131,7 @@ export function IntegrationCard({
 					onAction={() => onAction(item)}
 				/>
 			</div>
-		</li>
+		</WorkspaceListCard>
 	);
 }
 
@@ -310,7 +311,7 @@ export function IntegrationsPage({
 						aria-label={labels.loadingLabel}
 					>
 						{[1, 2, 3, 4].map((row) => (
-							<li
+							<WorkspaceListCard
 								key={row}
 								className="integrations-card integrations-skeleton"
 								aria-hidden="true"
@@ -321,7 +322,7 @@ export function IntegrationsPage({
 									<span />
 								</div>
 								<span className="integrations-skeleton-pill" />
-							</li>
+							</WorkspaceListCard>
 						))}
 					</ul>
 				) : pageError ? (

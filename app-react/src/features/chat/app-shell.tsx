@@ -18,6 +18,8 @@ import Menu from "lucide-react-native/icons/menu";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import Mic from "lucide-react-native/icons/mic";
 import MoreHorizontal from "lucide-react-native/icons/more-horizontal";
+import PanelLeftClose from "lucide-react-native/icons/panel-left-close";
+import PanelLeftOpen from "lucide-react-native/icons/panel-left-open";
 import Paperclip from "lucide-react-native/icons/paperclip";
 import Pencil from "lucide-react-native/icons/pencil";
 import Send from "lucide-react-native/icons/send";
@@ -34,6 +36,7 @@ import Trash2 from "lucide-react-native/icons/trash-2";
 import X from "lucide-react-native/icons/x";
 import {
 	type CSSProperties,
+	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -82,6 +85,7 @@ import type {
 	QueuedChatMessage,
 } from "./chat-types";
 import { MessageMarkdown } from "./renderers/message-markdown";
+import { SidebarTooltip, type SidebarTooltipTarget } from "./sidebar-tooltip";
 import { useWorkspace } from "./workspace-state";
 import { WorkspaceTransition } from "./workspace-transition";
 import {
@@ -121,6 +125,16 @@ const navigation = [
 	{ label: "Plugin and Skills", icon: Sparkles },
 	{ label: "Voice Recognition", icon: AudioLines },
 ];
+const SIDEBAR_DRAWER_QUERY = "(width < 640px)";
+const SIDEBAR_PREFERENCE_KEY = "meeting-agent:sidebar-collapsed";
+
+function readSidebarPreference() {
+	try {
+		return localStorage.getItem(SIDEBAR_PREFERENCE_KEY) === "true";
+	} catch {
+		return false;
+	}
+}
 
 function makeConversation(): ChatConversation {
 	const now = Date.now();
@@ -673,8 +687,30 @@ export function AppShell() {
 	const [allChatsOpen, setAllChatsOpen] = useState(false);
 	const [allChatsQuery, setAllChatsQuery] = useState("");
 	const [sidebarOpen, setSidebarOpen] = useState(false);
-	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-	const [isMobileLayout, setIsMobileLayout] = useState(false);
+	const [sidebarCollapsed, setSidebarCollapsed] = useState(
+		readSidebarPreference,
+	);
+	const [isMobileLayout, setIsMobileLayout] = useState(
+		() =>
+			typeof window !== "undefined" && matchMedia(SIDEBAR_DRAWER_QUERY).matches,
+	);
+	const rail = !isMobileLayout && sidebarCollapsed;
+	const [sidebarTooltip, setSidebarTooltip] =
+		useState<SidebarTooltipTarget | null>(null);
+	const dismissSidebarTooltip = useCallback(() => setSidebarTooltip(null), []);
+	const updateSidebarPreference = useCallback((collapsed: boolean) => {
+		setSidebarCollapsed(collapsed);
+		try {
+			localStorage.setItem(SIDEBAR_PREFERENCE_KEY, String(collapsed));
+		} catch {
+			// The layout still works when storage is unavailable.
+		}
+	}, []);
+	const sidebarToggleLabel = isMobileLayout
+		? "Close navigation"
+		: rail
+			? "Expand sidebar"
+			: "Collapse sidebar";
 	const [isMorphing, setIsMorphing] = useState(false);
 	const [invitePlatform, setInvitePlatform] =
 		useState<MeetingInvitePlatform | null>(null);
@@ -719,6 +755,11 @@ export function AppShell() {
 	const allChatsSearch = useRef<HTMLInputElement>(null);
 	const allChatsTrigger = useRef<HTMLButtonElement>(null);
 	const sidebarToggle = useRef<HTMLButtonElement>(null);
+	const sidebarTrigger = useRef<HTMLButtonElement>(null);
+	const sidebarSearch = useRef<HTMLInputElement>(null);
+	const sidebarScroll = useRef<HTMLDivElement>(null);
+	const expandedSidebarScroll = useRef(0);
+	const focusSidebarSearch = useRef(false);
 	const previousFocus = useRef<HTMLElement | null>(null);
 	const abort = useRef<AbortController | null>(null);
 	const stageScrollRef = useRef<HTMLDivElement>(null);
@@ -979,33 +1020,91 @@ export function AppShell() {
 		};
 	}, [allChatsOpen]);
 
-	useEffect(() => {
-		const media = window.matchMedia("(max-width: 760px)");
-		const updateLayout = () => setIsMobileLayout(media.matches);
+	useLayoutEffect(() => {
+		const media = window.matchMedia(SIDEBAR_DRAWER_QUERY);
+		const updateLayout = () => {
+			const sidebar = sidebarToggle.current?.closest(".chat-sidebar");
+			for (const animation of sidebar?.getAnimations() ?? [])
+				animation.finish();
+			setIsMobileLayout(media.matches);
+			setSidebarOpen(false);
+			dismissSidebarTooltip();
+		};
 		updateLayout();
 		media.addEventListener("change", updateLayout);
+		return () => media.removeEventListener("change", updateLayout);
+	}, [dismissSidebarTooltip]);
+
+	useLayoutEffect(() => {
+		if (!isMobileLayout && sidebarScroll.current)
+			sidebarScroll.current.scrollTop = rail
+				? 0
+				: expandedSidebarScroll.current;
+	}, [isMobileLayout, rail]);
+
+	useLayoutEffect(() => {
+		if (focusSidebarSearch.current && (isMobileLayout ? sidebarOpen : !rail)) {
+			focusSidebarSearch.current = false;
+			sidebarSearch.current?.focus({ preventScroll: true });
+		}
+	}, [isMobileLayout, rail, sidebarOpen]);
+
+	useEffect(() => {
 		function handleKeys(event: KeyboardEvent) {
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
 				event.preventDefault();
-				document.querySelector<HTMLInputElement>(".chat-search input")?.focus();
+				if (isMobileLayout && !sidebarOpen) {
+					focusSidebarSearch.current = true;
+					setSidebarOpen(true);
+				} else if (rail) {
+					focusSidebarSearch.current = true;
+					updateSidebarPreference(false);
+				} else sidebarSearch.current?.focus();
 			}
 			if (event.key === "Escape" && sidebarOpen && !event.defaultPrevented)
 				setSidebarOpen(false);
 		}
 		window.addEventListener("keydown", handleKeys);
 		return () => {
-			media.removeEventListener("change", updateLayout);
 			window.removeEventListener("keydown", handleKeys);
 		};
-	}, [sidebarOpen]);
+	}, [isMobileLayout, rail, sidebarOpen, updateSidebarPreference]);
 
 	useEffect(() => {
 		if (!sidebarOpen) {
 			setActiveActionItemId(null);
 			return;
 		}
-		return () => sidebarToggle.current?.focus();
+		if (!sidebarScroll.current?.contains(document.activeElement))
+			sidebarToggle.current?.focus({ preventScroll: true });
+		return () => sidebarTrigger.current?.focus({ preventScroll: true });
 	}, [sidebarOpen]);
+
+	function showSettings() {
+		setNotice("Settings are not available in this preview.");
+	}
+
+	function showSidebarTooltip(
+		target: EventTarget,
+		keyboard: boolean,
+		from?: EventTarget | null,
+	) {
+		if (isMobileLayout || !(target instanceof Element)) return;
+		const button = target.closest<HTMLButtonElement>(
+			"button[data-sidebar-tooltip]",
+		);
+		if (
+			!button ||
+			(keyboard && !button.matches(":focus-visible")) ||
+			(from instanceof Node && button.contains(from))
+		)
+			return;
+		setSidebarTooltip((current) =>
+			current?.button === button && current.keyboard === keyboard
+				? current
+				: { button, keyboard },
+		);
+	}
 
 	useEffect(() => {
 		if (!activeActionItemId) return;
@@ -2118,9 +2217,9 @@ export function AppShell() {
 
 	return (
 		<div
-			className={`chat-shell${showMeetings ? " is-meetings" : showPlugins ? " is-plugins" : ""}${sidebarOpen ? " sidebar-is-open" : ""}${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}
+			className={`chat-shell${showMeetings ? " is-meetings" : showPlugins ? " is-plugins" : ""}${sidebarOpen ? " sidebar-is-open" : ""}`}
 		>
-			{sidebarOpen && (
+			{isMobileLayout && sidebarOpen && (
 				<button
 					type="button"
 					className="chat-backdrop"
@@ -2129,16 +2228,32 @@ export function AppShell() {
 				/>
 			)}
 			<aside
+				id="chat-sidebar"
 				className="chat-sidebar"
 				aria-label="Main navigation"
-				aria-hidden={
-					(isMobileLayout && !sidebarOpen) ||
-					(!isMobileLayout && sidebarCollapsed)
-				}
-				inert={
-					(isMobileLayout && !sidebarOpen) ||
-					(!isMobileLayout && sidebarCollapsed)
-				}
+				aria-hidden={isMobileLayout && !sidebarOpen ? true : undefined}
+				inert={isMobileLayout && !sidebarOpen ? true : undefined}
+				data-collapsed={sidebarCollapsed}
+				onPointerOver={(event) => {
+					if (event.pointerType === "mouse" && !sidebarTooltip?.keyboard)
+						showSidebarTooltip(event.target, false, event.relatedTarget);
+				}}
+				onPointerOut={(event) => {
+					if (
+						sidebarTooltip &&
+						!sidebarTooltip.keyboard &&
+						sidebarTooltip.button.contains(event.target as Node) &&
+						!(
+							event.relatedTarget instanceof Node &&
+							sidebarTooltip.button.contains(event.relatedTarget)
+						)
+					)
+						dismissSidebarTooltip();
+				}}
+				onFocus={(event) => showSidebarTooltip(event.target, true)}
+				onBlur={(event) => {
+					if (sidebarTooltip?.button === event.target) dismissSidebarTooltip();
+				}}
 				onTouchStart={(event) => {
 					touchStartX.current = event.touches[0]?.clientX ?? 0;
 				}}
@@ -2149,112 +2264,151 @@ export function AppShell() {
 			>
 				<div
 					className="chat-sidebar-scroll"
-					onScroll={() => {
+					ref={sidebarScroll}
+					onScroll={(event) => {
+						if (!isMobileLayout && !rail)
+							expandedSidebarScroll.current = event.currentTarget.scrollTop;
 						cancelLongPress();
 						if (activeActionItemId) setActiveActionItemId(null);
 					}}
 				>
-					<div className="chat-search-wrap">
-						<ChatSearch
-							value={query}
-							onValueChange={setQuery}
-							placeholder={copy.search}
-							label="Search conversations"
-							showShortcut
-						/>
-						<button
-							type="button"
-							className="chat-close-sidebar"
-							aria-label="Close navigation"
-							onClick={() => setSidebarOpen(false)}
-						>
-							<X size={19} />
-						</button>
-					</div>
-					<nav className="chat-nav" aria-label="Workspace">
-						{navigation.map(({ label, icon: Icon }) => (
+					<div className="chat-sidebar-content">
+						<div className="chat-sidebar-header">
+							<div className="chat-sidebar-search" inert={rail || undefined}>
+								<ChatSearch
+									value={query}
+									onValueChange={setQuery}
+									placeholder={copy.search}
+									label="Search conversations"
+									inputRef={sidebarSearch}
+									showShortcut
+								/>
+							</div>
 							<button
 								type="button"
-								key={label}
-								className={`chat-nav-item${label === currentNav ? " is-current" : ""}`}
-								aria-current={label === currentNav ? "page" : undefined}
+								className="chat-icon-button chat-sidebar-toggle"
+								ref={sidebarToggle}
+								aria-label={sidebarToggleLabel}
+								aria-expanded={isMobileLayout ? sidebarOpen : !rail}
+								aria-controls="chat-sidebar"
+								data-sidebar-tooltip={sidebarToggleLabel}
 								onClick={() => {
-									if (label === "New chat") createChat();
-									else if (label === "Your Meetings") {
-										cancelMorph();
-										if (!showMeetings) router.push("/meetings");
-										setSidebarOpen(false);
-										setNotice("");
-									} else if (label === "Integrations") {
-										cancelMorph();
-										if (!showIntegrations) router.push("/integrations");
-										setSidebarOpen(false);
-										setNotice("");
-									} else if (label === "Plugin and Skills") {
-										cancelMorph();
-										if (!showPlugins) router.push("/plugins");
-										setSidebarOpen(false);
-										setNotice("");
-									} else
-										setNotice(`${label} is not part of this chat preview.`);
+									dismissSidebarTooltip();
+									if (isMobileLayout) setSidebarOpen(false);
+									else updateSidebarPreference(!rail);
 								}}
 							>
-								<Icon size={19} strokeWidth={1.8} />
-								<span>{copy.nav[label as keyof typeof copy.nav]}</span>
-							</button>
-						))}
-					</nav>
-					<div className="chat-history-heading">
-						<strong>{showArchived ? copy.archived : copy.all}</strong>
-						<div>
-							<button
-								type="button"
-								className="chat-icon-button"
-								aria-label="Toggle archived conversations"
-								onClick={() => setShowArchived((value) => !value)}
-							>
-								<Filter size={17} />
+								{rail ? (
+									<PanelLeftOpen aria-hidden />
+								) : (
+									<PanelLeftClose aria-hidden />
+								)}
 							</button>
 						</div>
+						<nav className="chat-nav" aria-label="Workspace">
+							{navigation.map(({ label, icon: Icon }) => {
+								const name = copy.nav[label as keyof typeof copy.nav];
+								return (
+									<button
+										type="button"
+										key={label}
+										className={`chat-nav-item${label === currentNav ? " is-current" : ""}`}
+										aria-current={label === currentNav ? "page" : undefined}
+										aria-label={name}
+										data-sidebar-tooltip={rail ? name : undefined}
+										onClick={() => {
+											dismissSidebarTooltip();
+											if (label === "New chat") createChat();
+											else if (label === "Your Meetings") {
+												cancelMorph();
+												if (!showMeetings) router.push("/meetings");
+												setSidebarOpen(false);
+												setNotice("");
+											} else if (label === "Integrations") {
+												cancelMorph();
+												if (!showIntegrations) router.push("/integrations");
+												setSidebarOpen(false);
+												setNotice("");
+											} else if (label === "Plugin and Skills") {
+												cancelMorph();
+												if (!showPlugins) router.push("/plugins");
+												setSidebarOpen(false);
+												setNotice("");
+											} else
+												setNotice(`${label} is not part of this chat preview.`);
+										}}
+									>
+										<Icon strokeWidth={1.8} aria-hidden />
+										<span aria-hidden>{name}</span>
+									</button>
+								);
+							})}
+						</nav>
+						<div className="chat-sidebar-history" inert={rail || undefined}>
+							<div className="chat-history-heading">
+								<strong>{showArchived ? copy.archived : copy.all}</strong>
+								<div>
+									<button
+										type="button"
+										className="chat-icon-button"
+										aria-label="Toggle archived conversations"
+										onClick={() => setShowArchived((value) => !value)}
+									>
+										<Filter size={17} />
+									</button>
+								</div>
+							</div>
+							<ul
+								className="chat-history"
+								aria-label={
+									showArchived ? "Archived conversations" : "Conversations"
+								}
+							>
+								{sidebarConversations.map((conversation) =>
+									renderConversationItem(conversation),
+								)}
+								{!visibleConversations.length && (
+									<li className="chat-history-empty">
+										{query ? copy.noMatches : copy.emptyHistory}
+									</li>
+								)}
+								{visibleConversations.length > MAX_SIDEBAR_CHATS && (
+									<li className="chat-history-view-all">
+										<button
+											type="button"
+											className="chat-history-open chat-view-all-button"
+											aria-label={`${copy.viewAll} ${visibleConversations.length} chats`}
+											ref={allChatsTrigger}
+											onClick={() => {
+												setAllChatsQuery("");
+												setAllChatsOpen(true);
+											}}
+										>
+											<span className="chat-view-all-label">
+												{copy.viewAll}
+											</span>
+											<ChevronRight size={17} />
+										</button>
+									</li>
+								)}
+							</ul>
+						</div>
 					</div>
-					<ul
-						className="chat-history"
-						aria-label={
-							showArchived ? "Archived conversations" : "Conversations"
-						}
-					>
-						{sidebarConversations.map((conversation) =>
-							renderConversationItem(conversation),
-						)}
-						{!visibleConversations.length && (
-							<li className="chat-history-empty">
-								{query ? copy.noMatches : copy.emptyHistory}
-							</li>
-						)}
-						{visibleConversations.length > MAX_SIDEBAR_CHATS && (
-							<li className="chat-history-view-all">
-								<button
-									type="button"
-									className="chat-history-open chat-view-all-button"
-									aria-label={`${copy.viewAll} ${visibleConversations.length} chats`}
-									ref={allChatsTrigger}
-									onClick={() => {
-										setAllChatsQuery("");
-										setAllChatsOpen(true);
-									}}
-								>
-									<span className="chat-view-all-label">{copy.viewAll}</span>
-									<ChevronRight size={17} />
-								</button>
-							</li>
-						)}
-					</ul>
 				</div>
 				<footer className="chat-profile">
-					<div className="chat-profile-avatar" aria-hidden>
-						D
-					</div>
-					<div>
+					<button
+						type="button"
+						className="chat-profile-avatar"
+						aria-label={`${accountName} · Free Plan`}
+						data-sidebar-tooltip={
+							rail ? `${accountName} · Free Plan` : undefined
+						}
+						inert={!rail || undefined}
+						onClick={showSettings}
+					>
+						{accountName.charAt(0).toUpperCase()}
+					</button>
+					<div inert={rail || undefined}>
 						<strong>{accountName}</strong>
 						<span>Free Plan</span>
 					</div>
@@ -2262,14 +2416,19 @@ export function AppShell() {
 						type="button"
 						className="chat-icon-button"
 						aria-label="Settings"
-						onClick={() =>
-							setNotice("Settings are not available in this preview.")
-						}
+						inert={rail || undefined}
+						onClick={showSettings}
 					>
-						<Settings size={19} />
+						<Settings aria-hidden />
 					</button>
 				</footer>
 			</aside>
+			{!isMobileLayout && sidebarTooltip && (
+				<SidebarTooltip
+					target={sidebarTooltip}
+					dismiss={dismissSidebarTooltip}
+				/>
+			)}
 			<main className="chat-main">
 				<header
 					className={`chat-topbar${showSubpage ? " is-meetings" : ""}${showPlugins ? " is-plugins" : ""}`}
@@ -2277,21 +2436,14 @@ export function AppShell() {
 					<div className="chat-topbar-start">
 						<button
 							type="button"
-							className="chat-icon-button chat-sidebar-toggle"
-							aria-label={
-								isMobileLayout || sidebarCollapsed
-									? "Open navigation"
-									: "Collapse navigation"
-							}
-							aria-expanded={isMobileLayout ? sidebarOpen : !sidebarCollapsed}
-							ref={sidebarToggle}
-							onClick={() =>
-								isMobileLayout
-									? setSidebarOpen(true)
-									: setSidebarCollapsed((collapsed) => !collapsed)
-							}
+							className="chat-icon-button chat-sidebar-trigger"
+							aria-label="Open navigation"
+							aria-expanded={sidebarOpen}
+							aria-controls="chat-sidebar"
+							ref={sidebarTrigger}
+							onClick={() => setSidebarOpen(true)}
 						>
-							<Menu size={20} />
+							<Menu aria-hidden />
 						</button>
 						{!showSubpage && active && activeThread.length > 0 && (
 							<div
@@ -2419,7 +2571,11 @@ export function AppShell() {
 						/>
 					)}
 					{showPlugins && (
-						<PluginsPage language={language} onNotice={setNotice} />
+						<PluginsPage
+							accountName={accountName}
+							language={language}
+							onNotice={setNotice}
+						/>
 					)}
 					<div
 						className={`chat-stage-host${showSubpage ? " is-obscured" : ""}`}

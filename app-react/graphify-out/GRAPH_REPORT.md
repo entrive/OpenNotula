@@ -1,24 +1,24 @@
-# Graph Report - app-react  (2026-12-08)
+# Graph Report - app-react  (2026-12-10)
 
 ## Corpus Check
-- 78 files · ~48,506 words
+- 80 files · ~49,184 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: .lock 1, .css 1)
 
 ## Summary
-- 664 nodes · 1208 edges · 30 communities (24 shown, 6 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 38 edges (avg confidence: 0.87)
+- 674 nodes · 1233 edges · 34 communities (28 shown, 6 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 40 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bc78b6cc`
+- Built from commit: `293c2f38`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- playground.tsx
-- AppText
 - app-shell.tsx
+- AppText
+- AppShell
 - Mobile Design Specification
 - product.tsx
 - where-agents-work-step.tsx
@@ -40,13 +40,17 @@
 - engines
 - styles.d.ts
 - styles.d.ts
-- Chat Meet Badge (`chat-meet-badge`)
+- chat-tree.ts
 - Sheet
-- workspace-state.tsx
+- getConversationTitle
+- OtpInput
+- workspace-view.ts
+- sendMessage
+- StagedAttachments
 
 ## God Nodes (most connected - your core abstractions)
-1. `AppShell()` - 67 edges
-2. `react` - 30 edges
+1. `AppShell()` - 71 edges
+2. `react` - 32 edges
 3. `AppButton()` - 25 edges
 4. `AppText()` - 23 edges
 5. `Sheet()` - 22 edges
@@ -71,19 +75,19 @@
 ## Import Cycles
 - None detected.
 
-## Communities (30 total, 6 thin omitted)
+## Communities (34 total, 6 thin omitted)
 
-### Community 0 - "playground.tsx"
-Cohesion: 0.22
-Nodes (6): expo-router, @expo/ui, react-native-reanimated, @tanstack/react-query, zustand, sampleMeeting
+### Community 0 - "app-shell.tsx"
+Cohesion: 0.10
+Nodes (13): react-dom, MeetingInvitePlatform, ChatMessageActions(), formatTime(), navigation, readSidebarPreference(), suggestions, useAccountName() (+5 more)
 
 ### Community 1 - "AppText"
 Cohesion: 0.04
 Nodes (52): dependencies, expo, expo-asset, expo-blur, expo-constants, @expo/dom-webview, expo-font, expo-glass-effect (+44 more)
 
-### Community 2 - "app-shell.tsx"
-Cohesion: 0.05
-Nodes (55): AppShell(), beginRename(), cancelLongPress(), cancelMorph(), changeVersion(), copyText(), createChat(), deleteConversation() (+47 more)
+### Community 2 - "AppShell"
+Cohesion: 0.12
+Nodes (12): AppShell(), cancelMorph(), copyText(), createChat(), paste(), rememberComposerHeight(), selectWorkspaceMode(), shareConversation() (+4 more)
 
 ### Community 3 - "Mobile Design Specification"
 Cohesion: 0.04
@@ -91,15 +95,15 @@ Nodes (42): 0. Authority and scope, 10. Future screens: extend the language, not
 
 ### Community 4 - "product.tsx"
 Cohesion: 0.05
-Nodes (37): main, name, packageManager, private, version, @biomejs/biome, expo-asset, expo-blur (+29 more)
+Nodes (41): main, name, packageManager, private, version, @biomejs/biome, expo-asset, expo-blur (+33 more)
 
 ### Community 5 - "where-agents-work-step.tsx"
-Cohesion: 0.06
-Nodes (38): 5. Shared product components, onboardingSteps, WorkspaceContent(), WorkspaceLayout(), AgentArt(), followPointer(), leaveDocument(), releasePointer() (+30 more)
+Cohesion: 0.05
+Nodes (44): 5. Shared product components, Chat Meet Badge (`chat-meet-badge`), CSS (`global.css`), Data & JSX (`src/features/chat/chat-meet-stage.tsx`), Reuse, onboardingSteps, WorkspaceContent(), WorkspaceLayout() (+36 more)
 
 ### Community 6 - "signup.tsx"
 Cohesion: 0.09
-Nodes (31): katex, marked, marked-cjk-friendly, mermaid, pdfjs-dist, @speed-highlight/core, AttachmentsScreen(), documentBody (+23 more)
+Nodes (29): katex, marked, marked-cjk-friendly, mermaid, pdfjs-dist, @speed-highlight/core, documentBody, escapeHtml() (+21 more)
 
 ### Community 7 - "biome.json"
 Cohesion: 0.10
@@ -111,11 +115,11 @@ Nodes (13): mode, chunking, expo, experiments, name, platforms, plugins, slug (+
 
 ### Community 9 - "signup.tsx"
 Cohesion: 0.06
-Nodes (44): react-native, tailwind-variants, zod, accountActions, GoogleMark(), Welcome(), Invite(), Playground() (+36 more)
+Nodes (43): expo-router, heroui-native, react, react-native, uniwind, zod, AttachmentsScreen(), accountActions (+35 more)
 
 ### Community 10 - "_layout.tsx"
 Cohesion: 0.20
-Nodes (7): expo-font, @expo-google-fonts/inter, heroui-native, react-native-gesture-handler, fonts, queryClient, unstable_settings
+Nodes (7): expo-font, @expo-google-fonts/inter, react-native-gesture-handler, @tanstack/react-query, fonts, queryClient, unstable_settings
 
 ### Community 11 - "Changelog"
 Cohesion: 0.13
@@ -123,11 +127,11 @@ Nodes (14): [1.0.0] - 2026-11-27, [1.1.0] - 2026-11-28, [1.2.0] - 2026-11-28, [1
 
 ### Community 12 - "meetings-page.tsx"
 Cohesion: 0.08
-Nodes (27): lucide-react-native, react, WorkspaceListPage(), WorkspaceListPageProps, WorkspaceMenu(), ChatSearch(), dayAndMonth, formatDuration() (+19 more)
+Nodes (25): lucide-react-native, WorkspaceListPage(), WorkspaceListPageProps, WorkspaceMenu(), ChatSearch(), dayAndMonth, formatDuration(), formatMeetingDate() (+17 more)
 
 ### Community 13 - "chat-adapter.ts"
-Cohesion: 0.14
-Nodes (10): Chat parity ledger, Source review map, Upstream capability and flag audit, ChatEvent, ChatPort, ChatRequest, delay(), done() (+2 more)
+Cohesion: 0.13
+Nodes (11): Chat parity ledger, Source review map, Upstream capability and flag audit, ChatEvent, ChatPort, ChatRequest, delay(), done() (+3 more)
 
 ### Community 14 - "scripts"
 Cohesion: 0.29
@@ -138,12 +142,12 @@ Cohesion: 0.33
 Nodes (5): expo/tsconfig.base, compilerOptions, strict, extends, include
 
 ### Community 16 - "integrations-page.tsx"
-Cohesion: 0.09
-Nodes (25): IntegrationConnector, NotAvailableInPreviewError, previewIntegrationConnector, en, IntegrationsCatalog, integrationsCopy, sharedTabs, IntegrationMark() (+17 more)
+Cohesion: 0.08
+Nodes (26): WorkspaceListCard(), IntegrationConnector, NotAvailableInPreviewError, previewIntegrationConnector, en, IntegrationsCatalog, integrationsCopy, sharedTabs (+18 more)
 
 ### Community 17 - "devDependencies"
-Cohesion: 0.40
-Nodes (4): { getDefaultConfig }, { withUniwindConfig }, expo, uniwind
+Cohesion: 0.50
+Nodes (3): { getDefaultConfig }, { withUniwindConfig }, expo
 
 ### Community 18 - "Meeting Agent playground"
 Cohesion: 0.40
@@ -157,37 +161,53 @@ Nodes (3): Meeting Agent playground, Reuse, Route source
 Cohesion: 0.67
 Nodes (3): expo, install, exclude
 
-### Community 24 - "Chat Meet Badge (`chat-meet-badge`)"
-Cohesion: 0.33
-Nodes (5): Chat Meet Badge (`chat-meet-badge`), CSS (`global.css`), Data & JSX (`src/features/chat/chat-meet-stage.tsx`), Reuse, MeetingOption
+### Community 24 - "chat-tree.ts"
+Cohesion: 0.15
+Nodes (17): changeVersion(), deleteConversation(), saveEditedMessage(), loadSaved(), appendMessage(), editMessage(), getActiveThread(), getMessageVersion() (+9 more)
 
 ### Community 25 - "Sheet"
-Cohesion: 0.09
-Nodes (30): react-dom, DismissSheet, Sheet(), backdropOpacity(), dismiss(), endDrag(), finishDrag(), moveDrag() (+22 more)
+Cohesion: 0.10
+Nodes (29): DismissSheet, Sheet(), backdropOpacity(), dismiss(), endDrag(), finishDrag(), moveDrag(), showDrag() (+21 more)
 
-### Community 30 - "workspace-state.tsx"
-Cohesion: 0.11
-Nodes (16): useWorkspace(), WorkspaceContext, Props, StageSnapshot, WorkspaceTransition, activeSidebarItem(), AppMode, getTransition() (+8 more)
+### Community 28 - "getConversationTitle"
+Cohesion: 0.33
+Nodes (9): beginRename(), cancelLongPress(), openConversation(), renderConversationItem(), startLongPress(), toggleStar(), ConversationMenu(), ConversationTitle() (+1 more)
+
+### Community 29 - "OtpInput"
+Cohesion: 0.61
+Nodes (8): OtpInput(), emit(), focusIndex(), handleKeyDown(), handlePaste(), renderCell(), setSlot(), toDigits()
+
+### Community 30 - "workspace-view.ts"
+Cohesion: 0.12
+Nodes (14): Props, StageSnapshot, WorkspaceTransition, activeSidebarItem(), AppMode, getTransition(), empty, integrations (+6 more)
+
+### Community 32 - "sendMessage"
+Cohesion: 0.40
+Nodes (5): retryMessage(), sendMessage(), streamPreviewResponse(), updateMessage(), makeConversation()
+
+### Community 35 - "StagedAttachments"
+Cohesion: 0.40
+Nodes (3): formatSize(), StagedAttachments(), formatAttachmentName()
 
 ## Knowledge Gaps
 - **32 isolated node(s):** `@expo/dom-webview`, `@expo/metro-runtime`, `@react-native-masked-view/masked-view`, `@shopify/react-native-skia`, `expo-asset` (+27 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 313 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 317 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `meetings-page.tsx` to `playground.tsx`, `app-shell.tsx`, `product.tsx`, `where-agents-work-step.tsx`, `signup.tsx`, `signup.tsx`, `integrations-page.tsx`, `Sheet`, `workspace-state.tsx`?**
-  _High betweenness centrality (0.140) - this node is a cross-community bridge._
-- **Are the 5 inferred relationships involving `AppShell()` (e.g. with `containFocus()` and `dismissActions()`) actually correct?**
-  _`AppShell()` has 5 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `react` connect `signup.tsx` to `app-shell.tsx`, `product.tsx`, `where-agents-work-step.tsx`, `signup.tsx`, `meetings-page.tsx`, `integrations-page.tsx`, `Sheet`, `workspace-view.ts`?**
+  _High betweenness centrality (0.141) - this node is a cross-community bridge._
+- **Are the 6 inferred relationships involving `AppShell()` (e.g. with `containFocus()` and `dismissActions()`) actually correct?**
+  _`AppShell()` has 6 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `@expo/dom-webview`, `@expo/metro-runtime`, `@react-native-masked-view/masked-view` to the rest of the system?**
   _32 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `AppText` be split into smaller, more focused modules?**
-  _Cohesion score 0.038461538461538464 - nodes in this community are weakly interconnected._
+- **Should `app-shell.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.09666666666666666 - nodes in this community are weakly interconnected._
 - **Why does `dependencies` connect `AppText` to `product.tsx`?**
-  _High betweenness centrality (0.131) - this node is a cross-community bridge._
+  _High betweenness centrality (0.130) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `AppText()` (e.g. with `2.3 Component responsibility matrix` and `5. Shared product components`) actually correct?**
   _`AppText()` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **Should `app-shell.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.05160662122687439 - nodes in this community are weakly interconnected._
+- **Should `AppText` be split into smaller, more focused modules?**
+  _Cohesion score 0.038461538461538464 - nodes in this community are weakly interconnected._

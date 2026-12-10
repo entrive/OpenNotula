@@ -49,10 +49,12 @@ function PluginCardImage({ src, name }: { src?: string; name: string }) {
 }
 
 export function PluginsPage({
+	accountName = "Daproot",
 	language = "en",
 	onNotice,
 	loadItems,
 }: {
+	accountName?: string;
 	language?: keyof typeof pluginCopy;
 	onNotice: (message: string) => void;
 	loadItems?: () => Promise<readonly PluginItem[]>;
@@ -102,6 +104,7 @@ export function PluginsPage({
 		<WorkspaceListPage
 			className="plugins-page"
 			title={copy.title}
+			description={copy.subtitle(accountName)}
 			search={{
 				value: query,
 				onValueChange: setQuery,
@@ -177,6 +180,7 @@ export function PluginsPage({
 										<button
 											className="plugin-card-open"
 											type="button"
+											title={item.name}
 											aria-label={`${item.name}, ${copy[item.status]}`}
 											onClick={showPreviewNotice}
 										>
@@ -185,7 +189,7 @@ export function PluginsPage({
 									</h2>
 									{item.status === "installed" ? (
 										<span className="plugin-card-status">
-											<CircleCheck size={10} aria-hidden />
+											<CircleCheck size={14} aria-hidden />
 											{copy.installed}
 										</span>
 									) : (

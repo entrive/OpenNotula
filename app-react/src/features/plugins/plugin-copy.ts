@@ -1,5 +1,7 @@
 const preview = {
 	title: "Plugin dan Skills",
+	subtitle: (name: string) =>
+		`Perluas kemampuan ${name} dengan plugin dan skills.`,
 	searchLabel: "Cari plugin",
 	searchPlaceholder: "Cari plugin...",
 	filterLabel: "Filter",

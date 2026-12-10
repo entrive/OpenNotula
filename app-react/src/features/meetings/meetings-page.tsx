@@ -8,6 +8,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
 import { AppButton } from "../../components/product";
+import { WorkspaceListCard } from "../../components/workspace-list-card";
 import { WorkspaceListPage } from "../../components/workspace-list-page";
 import { WorkspaceMenu } from "../../components/workspace-menu";
 import {
@@ -134,18 +135,16 @@ export function MeetingsPage({
 			}}
 		>
 			{loading ? (
-				<div className="meetings-list" role="status">
+				<div role="status">
 					<span className="sr-only">Memuat meeting...</span>
-					{[1, 2, 3].map((row) => (
-						<div
-							className="meetings-card meetings-skeleton"
-							key={row}
-							aria-hidden="true"
-						>
-							<span />
-							<span />
-						</div>
-					))}
+					<ul className="meetings-list" aria-hidden="true">
+						{[1, 2, 3].map((row) => (
+							<WorkspaceListCard className="meetings-skeleton" key={row}>
+								<span />
+								<span />
+							</WorkspaceListCard>
+						))}
+					</ul>
 				</div>
 			) : matches.length > 0 ? (
 				<ul className="meetings-list" aria-label="Daftar meeting">
@@ -154,7 +153,7 @@ export function MeetingsPage({
 						const duration = formatDuration(meeting.durationSec);
 						const menuId = `meeting:${meeting.id}`;
 						return (
-							<li key={meeting.id} className="meetings-card">
+							<WorkspaceListCard key={meeting.id} className="meetings-card">
 								<button
 									type="button"
 									className="meetings-card-open"
@@ -221,7 +220,7 @@ export function MeetingsPage({
 										</>
 									)}
 								</WorkspaceMenu>
-							</li>
+							</WorkspaceListCard>
 						);
 					})}
 				</ul>
