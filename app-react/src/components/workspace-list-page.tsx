@@ -20,6 +20,7 @@ type WorkspaceListPageProps = {
 		| "onToggle"
 		| "onClose"
 		| "children"
+		| "kind"
 	> & { active?: boolean };
 	children: ReactNode;
 	footer?: ReactNode;

@@ -4,7 +4,6 @@ import { MeetAgentsStep } from "../../components/onboarding/meet-agents-step";
 import { OnboardingLayout } from "../../components/onboarding/onboarding-layout";
 import { WhereAgentsWorkStep } from "../../components/onboarding/where-agents-work-step";
 import { AppShell } from "../../features/chat/app-shell";
-import { WorkspaceProvider } from "../../features/chat/workspace-state";
 import {
 	completeOnboarding,
 	isNewUser,
@@ -18,10 +17,10 @@ const onboardingSteps = [
 
 export default function WorkspaceLayout() {
 	return (
-		<WorkspaceProvider>
+		<>
 			<Slot />
 			<WorkspaceContent />
-		</WorkspaceProvider>
+		</>
 	);
 }
 

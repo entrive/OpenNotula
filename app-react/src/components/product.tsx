@@ -109,16 +109,18 @@ export function AppLink({
 export function Screen({
 	children,
 	subpage = false,
+	backHref = "/playground",
 }: {
 	children: ReactNode;
 	subpage?: boolean;
+	backHref?: ComponentProps<typeof Link>["href"];
 }) {
 	return (
 		<div className="app-screen">
 			<header className="app-bar">
 				<div className="app-bar-inner">
 					{subpage ? (
-						<AppLink href="/playground" className="back-link" dismissTo>
+						<AppLink href={backHref} className="back-link" dismissTo>
 							<ArrowLeft size={19} aria-hidden />
 							<span>Meeting Agent</span>
 						</AppLink>

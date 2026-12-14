@@ -1,6 +1,7 @@
 import {
 	type ReactNode,
 	useEffect,
+	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -15,6 +16,9 @@ export function WorkspaceMenu({
 	triggerTitle,
 	triggerContent,
 	menuClassName,
+	kind = "menu",
+	preview = false,
+	onPreviewChange,
 	onToggle,
 	onClose,
 	children,
@@ -26,6 +30,9 @@ export function WorkspaceMenu({
 	triggerTitle?: string;
 	triggerContent: ReactNode;
 	menuClassName?: string;
+	kind?: "menu" | "dialog";
+	preview?: boolean;
+	onPreviewChange?: (visible: boolean) => void;
 	onToggle: () => void;
 	onClose: () => void;
 	children: (close: (restoreFocus?: boolean) => void) => ReactNode;
@@ -33,6 +40,8 @@ export function WorkspaceMenu({
 	const root = useRef<HTMLDivElement>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const menu = useRef<HTMLDivElement>(null);
+	const menuId = useId();
+	const visible = open || preview;
 	const wasOpen = useRef(false);
 	const skipRestore = useRef(false);
 	const [menuPosition, setMenuPosition] = useState<{
@@ -41,7 +50,7 @@ export function WorkspaceMenu({
 	} | null>(null);
 
 	useLayoutEffect(() => {
-		if (!open) {
+		if (!visible) {
 			setMenuPosition(null);
 			return;
 		}
@@ -78,23 +87,27 @@ export function WorkspaceMenu({
 		}
 
 		updatePosition();
+		const resize = new ResizeObserver(updatePosition);
+		if (menu.current) resize.observe(menu.current);
 		window.addEventListener("resize", updatePosition);
 		window.addEventListener("scroll", updatePosition, true);
 		return () => {
+			resize.disconnect();
 			window.removeEventListener("resize", updatePosition);
 			window.removeEventListener("scroll", updatePosition, true);
 		};
-	}, [open, align]);
+	}, [visible, align]);
 
 	useEffect(() => {
 		const frame = open
-			? requestAnimationFrame(() =>
-					menu.current
-						?.querySelector<HTMLElement>(
-							"[role='menuitem'], [role='menuitemradio']",
-						)
-						?.focus({ preventScroll: true }),
-				)
+			? requestAnimationFrame(() => {
+					const first = menu.current?.querySelector<HTMLElement>(
+						kind === "menu"
+							? "[role='menuitem'], [role='menuitemradio']"
+							: "input:checked, [data-popover-focus]",
+					);
+					(first ?? menu.current)?.focus({ preventScroll: true });
+				})
 			: null;
 		if (!open && wasOpen.current && !skipRestore.current)
 			trigger.current?.focus();
@@ -103,10 +116,10 @@ export function WorkspaceMenu({
 		return () => {
 			if (frame !== null) cancelAnimationFrame(frame);
 		};
-	}, [open]);
+	}, [open, kind]);
 
 	useEffect(() => {
-		if (!open) return;
+		if (!visible) return;
 		function closeOutside(event: PointerEvent) {
 			const target = event.target as Node;
 			if (!root.current?.contains(target) && !menu.current?.contains(target))
@@ -114,7 +127,7 @@ export function WorkspaceMenu({
 		}
 		document.addEventListener("pointerdown", closeOutside);
 		return () => document.removeEventListener("pointerdown", closeOutside);
-	}, [open, onClose]);
+	}, [visible, onClose]);
 
 	function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
 		const items = Array.from(
@@ -126,44 +139,88 @@ export function WorkspaceMenu({
 		if (event.key === "Escape") {
 			event.preventDefault();
 			onClose();
-		} else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+		} else if (
+			kind === "menu" &&
+			(event.key === "ArrowDown" || event.key === "ArrowUp")
+		) {
 			event.preventDefault();
 			items[
 				(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) %
 					items.length
 			]?.focus();
-		} else if (event.key === "Home" || event.key === "End") {
+		} else if (
+			kind === "menu" &&
+			(event.key === "Home" || event.key === "End")
+		) {
 			event.preventDefault();
 			items[event.key === "Home" ? 0 : items.length - 1]?.focus();
 		}
 	}
 
 	return (
-		<div className="conversation-menu-anchor" ref={root}>
+		<div
+			className="conversation-menu-anchor"
+			ref={root}
+			onPointerEnter={(event) => {
+				if (event.pointerType === "mouse") onPreviewChange?.(true);
+			}}
+			onPointerLeave={(event) => {
+				if (event.pointerType === "mouse") onPreviewChange?.(false);
+			}}
+		>
 			<button
 				ref={trigger}
 				type="button"
 				className={triggerClassName}
 				aria-label={triggerLabel}
-				aria-haspopup="menu"
-				aria-expanded={open}
+				aria-haspopup={kind}
+				aria-expanded={visible}
+				aria-controls={visible ? menuId : undefined}
 				title={triggerTitle}
 				onClick={onToggle}
+				onKeyDown={(event) => {
+					if (event.key === "Escape" && visible) {
+						event.preventDefault();
+						onClose();
+					}
+				}}
 			>
 				{triggerContent}
 			</button>
-			{open &&
+			{visible &&
 				typeof document !== "undefined" &&
 				createPortal(
+					// biome-ignore lint/a11y/noStaticElementInteractions: The popover has an interactive menu or dialog role.
+					// biome-ignore lint/a11y/useAriaPropsSupportedByRole: Both possible roles support an accessible label.
 					<div
 						className={
 							menuClassName
 								? `conversation-menu ${menuClassName}`
 								: "conversation-menu"
 						}
-						role="menu"
+						id={menuId}
+						role={kind === "dialog" ? "dialog" : "menu"}
+						tabIndex={kind === "dialog" ? -1 : undefined}
 						aria-label={triggerLabel}
 						onKeyDown={onMenuKeyDown}
+						onBlur={(event) => {
+							if (
+								kind === "dialog" &&
+								open &&
+								event.relatedTarget &&
+								event.relatedTarget !== trigger.current &&
+								!event.currentTarget.contains(event.relatedTarget)
+							) {
+								skipRestore.current = true;
+								onClose();
+							}
+						}}
+						onPointerEnter={(event) => {
+							if (event.pointerType === "mouse") onPreviewChange?.(true);
+						}}
+						onPointerLeave={(event) => {
+							if (event.pointerType === "mouse") onPreviewChange?.(false);
+						}}
 						ref={menu}
 						style={
 							menuPosition

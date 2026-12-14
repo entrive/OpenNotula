@@ -1,7 +1,7 @@
 import { Component, createRef, type ReactNode } from "react";
 import { getTransition, type WorkspaceView } from "./workspace-view";
 
-type Props = { view: WorkspaceView; morphing: boolean; children: ReactNode };
+type Props = { view: WorkspaceView; children: ReactNode };
 type StageSnapshot = {
 	content: HTMLElement;
 	scrollTops: number[];
@@ -20,13 +20,7 @@ export class WorkspaceTransition extends Component<Props> {
 	getSnapshotBeforeUpdate(previous: Props): StageSnapshot | null {
 		const content = this.content.current;
 		const kind = getTransition(previous.view, this.props.view);
-		if (
-			!content ||
-			kind === "none" ||
-			kind === "fade" ||
-			(kind === "morph" && this.props.morphing)
-		)
-			return null;
+		if (!content || kind === "none" || kind === "fade") return null;
 
 		// While a fade is still running the content can be invisible and the
 		// clone above it is what the user sees. Snapshot that layer and keep

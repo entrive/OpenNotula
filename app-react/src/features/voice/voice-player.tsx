@@ -1,0 +1,171 @@
+// biome-ignore-all lint/correctness/noReactNativeRawText: Voice players render in the browser DOM.
+import Pause from "lucide-react-native/icons/pause";
+import Play from "lucide-react-native/icons/play";
+import { useEffect, useRef, useState } from "react";
+import { type VoiceProfile, voiceLabel, voiceWaveform } from "./voice-data";
+
+function unload(audio: HTMLAudioElement) {
+	audio.pause();
+	audio.removeAttribute("src");
+	audio.load();
+}
+
+export function useVoicePlayback() {
+	const current = useRef<{ id: string; audio: HTMLAudioElement } | null>(null);
+	const [activeId, setActiveId] = useState<string | null>(null);
+	const [position, setPosition] = useState(0);
+	const [playing, setPlaying] = useState(false);
+	const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(
+		() => new Set(),
+	);
+
+	useEffect(() => {
+		function pauseWhenHidden() {
+			if (document.hidden) current.current?.audio.pause();
+		}
+		document.addEventListener("visibilitychange", pauseWhenHidden);
+		return () => {
+			document.removeEventListener("visibilitychange", pauseWhenHidden);
+			const item = current.current;
+			current.current = null;
+			if (item) unload(item.audio);
+		};
+	}, []);
+
+	function stop() {
+		const item = current.current;
+		current.current = null;
+		if (item) unload(item.audio);
+		setActiveId(null);
+		setPosition(0);
+		setPlaying(false);
+	}
+
+	function load(profile: VoiceProfile) {
+		if (current.current?.id === profile.id) return current.current.audio;
+		stop();
+		const audio = new Audio(profile.sampleAudioUrl);
+		current.current = { id: profile.id, audio };
+		setActiveId(profile.id);
+		audio.ontimeupdate = () => {
+			if (current.current?.audio === audio) setPosition(audio.currentTime);
+		};
+		audio.onplay = () => {
+			if (current.current?.audio === audio) setPlaying(true);
+		};
+		audio.onpause = () => {
+			if (current.current?.audio === audio) setPlaying(false);
+		};
+		audio.onended = () => {
+			if (current.current?.audio !== audio) return;
+			audio.currentTime = 0;
+			setPosition(0);
+			setPlaying(false);
+		};
+		audio.onerror = () => fail(profile.id, audio);
+		return audio;
+	}
+
+	function fail(id: string, audio: HTMLAudioElement) {
+		if (current.current?.audio !== audio) return;
+		setFailedIds((previous) => new Set([...previous, id]));
+		stop();
+	}
+
+	function toggle(profile: VoiceProfile) {
+		const audio = load(profile);
+		if (!audio.paused) {
+			audio.pause();
+			return;
+		}
+		void audio.play().catch((error: unknown) => {
+			if (error instanceof DOMException && error.name === "AbortError") return;
+			fail(profile.id, audio);
+		});
+	}
+
+	function seek(profile: VoiceProfile, seconds: number) {
+		const audio = load(profile);
+		audio.currentTime = seconds;
+		setPosition(seconds);
+	}
+
+	return { activeId, position, playing, failedIds, toggle, seek, stop };
+}
+
+export type VoicePlayback = ReturnType<typeof useVoicePlayback>;
+
+export function VoicePlayer({
+	profile,
+	playback,
+}: {
+	profile: VoiceProfile;
+	playback: VoicePlayback;
+}) {
+	const duration = profile.sampleDurationSec;
+	const name = voiceLabel(profile);
+	const waveform = voiceWaveform(profile);
+	const selected = playback.activeId === profile.id;
+	const playing = selected && playback.playing;
+	const position = selected ? Math.min(duration, playback.position) : 0;
+	const disabled =
+		!profile.sampleAudioUrl || playback.failedIds.has(profile.id);
+	const seconds = Math.max(0, Math.ceil(duration - position));
+	const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+	const accent =
+		position > 0
+			? position / duration
+			: profile.kind === "named" && !playing
+				? 0.4
+				: 0;
+
+	return (
+		<div
+			className="voice-player"
+			title={disabled ? "Sample tidak tersedia" : undefined}
+		>
+			<button
+				className="voice-play"
+				type="button"
+				aria-label={`${playing ? "Pause" : "Play"} sample of ${name}`}
+				disabled={disabled}
+				onClick={() => playback.toggle(profile)}
+			>
+				{playing ? (
+					<Pause size={13} aria-hidden />
+				) : (
+					<Play size={13} aria-hidden />
+				)}
+			</button>
+			<div className="voice-waveform">
+				<div className="voice-waveform-bars" aria-hidden="true">
+					{waveform.map((value, index) => {
+						const offset = index / waveform.length;
+						return (
+							<span
+								key={offset * duration}
+								className={`voice-waveform-bar${offset < accent ? " is-played" : ""}`}
+								style={{ blockSize: `${value * 100}%` }}
+							/>
+						);
+					})}
+				</div>
+				<input
+					className="voice-seek"
+					type="range"
+					min={0}
+					max={duration}
+					step={0.1}
+					value={position}
+					aria-label={`Seek sample of ${name}`}
+					aria-valuetext={`${position.toFixed(1)} of ${duration} seconds`}
+					disabled={disabled}
+					onChange={(event) =>
+						playback.seek(profile, event.currentTarget.valueAsNumber)
+					}
+				/>
+			</div>
+			<span className="voice-sample-time">{time}</span>
+		</div>
+	);
+}

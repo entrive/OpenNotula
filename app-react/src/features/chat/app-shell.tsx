@@ -1,6 +1,6 @@
 // biome-ignore-all lint/correctness/noReactNativeRawText: This Expo route is a browser DOM surface, not a native Text tree.
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
@@ -15,7 +15,6 @@ import Filter from "lucide-react-native/icons/filter";
 import Grid2X2 from "lucide-react-native/icons/grid-2x2";
 import Inbox from "lucide-react-native/icons/inbox";
 import Menu from "lucide-react-native/icons/menu";
-import MessageCircle from "lucide-react-native/icons/message-circle";
 import Mic from "lucide-react-native/icons/mic";
 import MoreHorizontal from "lucide-react-native/icons/more-horizontal";
 import PanelLeftClose from "lucide-react-native/icons/panel-left-close";
@@ -25,7 +24,6 @@ import Pencil from "lucide-react-native/icons/pencil";
 import Send from "lucide-react-native/icons/send";
 import Settings from "lucide-react-native/icons/settings";
 import Share2 from "lucide-react-native/icons/share-2";
-import Shield from "lucide-react-native/icons/shield";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import SquarePen from "lucide-react-native/icons/square-pen";
 import SquareStop from "lucide-react-native/icons/square-stop";
@@ -43,25 +41,21 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { flushSync } from "react-dom";
 import { AgentArt } from "../../components/agent-art";
-import {
-	MEETING_INVITE_PLATFORMS,
-	type MeetingInvitePlatform,
-	MeetingInviteSheet,
-} from "../../components/meeting-invite-sheet";
 import { type DismissSheet, Sheet } from "../../components/sheet";
 import { WorkspaceMenu } from "../../components/workspace-menu";
 import { integrationsCopy } from "../integrations/integration-copy";
 import { IntegrationsPage } from "../integrations/integrations-page";
-import { MOCK_MEETINGS } from "../meetings/meeting-data";
+import { attachMeetingSpeakers, MOCK_MEETINGS } from "../meetings/meeting-data";
 import { MEETINGS_TITLE, MeetingsPage } from "../meetings/meetings-page";
 import { pluginCopy } from "../plugins/plugin-copy";
 import { PluginsPage } from "../plugins/plugins-page";
+import { loadVoiceProfiles, saveVoiceProfiles } from "../voice/voice-data";
+import { VOICE_TITLE, VoicePage } from "../voice/voice-page";
 import { formatAttachmentName } from "./attachment-utils";
 import { localPreviewChat } from "./chat-adapter";
 import { chatCopy } from "./chat-copy";
-import { ChatMeetStage, type MeetingOption } from "./chat-meet-stage";
+import { ChatHome } from "./chat-home";
 import {
 	ChatModelSelect,
 	type ModelEffort,
@@ -86,12 +80,9 @@ import type {
 } from "./chat-types";
 import { MessageMarkdown } from "./renderers/message-markdown";
 import { SidebarTooltip, type SidebarTooltipTarget } from "./sidebar-tooltip";
-import { useWorkspace } from "./workspace-state";
 import { WorkspaceTransition } from "./workspace-transition";
 import {
-	type AppMode,
 	activeSidebarItem,
-	getTransition,
 	type WorkspaceRoute,
 	type WorkspaceView,
 } from "./workspace-view";
@@ -101,23 +92,6 @@ const MAX_SIDEBAR_CHATS = 15;
 const ALL_CHATS_VISIBLE_ROWS = 10;
 const PREVIEW_LIMIT = 10 * 1024 * 1024;
 const LARGE_TEXT_LIMIT = 4_000;
-const suggestions = [
-	{
-		icon: Inbox,
-		en: "How to invite agent to meeting",
-		id: "Cara mengundang agent ke meeting",
-	},
-	{
-		icon: Shield,
-		en: "Is my data safe and confidential?",
-		id: "Apakah data saya aman dan rahasia?",
-	},
-	{
-		icon: ArrowDown,
-		en: "Start record your meeting",
-		id: "Mulai rekam meeting",
-	},
-];
 const navigation = [
 	{ label: "New chat", icon: SquarePen },
 	{ label: "Your Meetings", icon: Inbox },
@@ -659,14 +633,27 @@ function useAccountName() {
 export function AppShell() {
 	const router = useRouter();
 	const workspaceFocused = useIsFocused();
-	const { route, appMode: mode, setAppMode: setMode } = useWorkspace();
+	const pathname = usePathname().replace(/\/+$/, "");
+	const route: WorkspaceRoute =
+		pathname === "/meetings" ||
+		pathname === "/integrations" ||
+		pathname === "/plugins" ||
+		pathname === "/voice"
+			? pathname
+			: "/app";
 	const showMeetings = route === "/meetings";
 	const showIntegrations = route === "/integrations";
 	const showPlugins = route === "/plugins";
+	const showVoice = route === "/voice";
 	const showSubpage = route !== "/app";
 	const showTopbar = !showSubpage;
-	const tabMode = showTopbar ? mode : "chat";
 	const [saved] = useState(loadSaved);
+	const [voiceProfiles, setVoiceProfiles] = useState(loadVoiceProfiles);
+	const meetings = useMemo(
+		() => attachMeetingSpeakers(MOCK_MEETINGS, voiceProfiles),
+		[voiceProfiles],
+	);
+	useEffect(() => saveVoiceProfiles(voiceProfiles), [voiceProfiles]);
 	const [conversations, setConversations] = useState<ChatConversation[]>(
 		saved.conversations,
 	);
@@ -712,9 +699,6 @@ export function AppShell() {
 		: rail
 			? "Expand sidebar"
 			: "Collapse sidebar";
-	const [isMorphing, setIsMorphing] = useState(false);
-	const [invitePlatform, setInvitePlatform] =
-		useState<MeetingInvitePlatform | null>(null);
 	const [modelPreference, setModelPreference] =
 		useState<ModelPreference>(readModelPreference);
 	const [atLatest, setAtLatest] = useState(true);
@@ -763,23 +747,8 @@ export function AppShell() {
 	const focusSidebarSearch = useRef(false);
 	const previousFocus = useRef<HTMLElement | null>(null);
 	const abort = useRef<AbortController | null>(null);
-	const stageScrollRef = useRef<HTMLDivElement>(null);
-	const orbRef = useRef<HTMLDivElement>(null);
-	const headingWrapRef = useRef<HTMLDivElement>(null);
 	const chatHeadingRef = useRef<HTMLHeadingElement>(null);
-	const meetHeadingRef = useRef<HTMLHeadingElement>(null);
-	const suggestionsRef = useRef<HTMLDivElement>(null);
-	const meetOptionsRef = useRef<HTMLDivElement>(null);
-	const composerWrapRef = useRef<HTMLDivElement>(null);
 	const conversationSectionRef = useRef<HTMLElement>(null);
-	const tablistRef = useRef<HTMLDivElement>(null);
-	const chatTabRef = useRef<HTMLButtonElement>(null);
-	const meetTabRef = useRef<HTMLButtonElement>(null);
-	const tabIndicatorRef = useRef<HTMLSpanElement>(null);
-	const activeAnimationsRef = useRef<
-		{ anim: Animation; element: HTMLElement }[]
-	>([]);
-	const transitionGenRef = useRef(0);
 	const fileUrls = useRef(new Set<string>());
 	const recognitionRef = useRef<{ stop: () => void } | null>(null);
 	const touchStartX = useRef(0);
@@ -792,32 +761,29 @@ export function AppShell() {
 	const hasThread = activeThread.length > 0;
 	const workspaceView: WorkspaceView = {
 		route,
-		appMode: mode,
 		isEmptyNewChat: !active,
 	};
 	const sidebarItem = activeSidebarItem(workspaceView, active?.id);
-	const currentNav =
-		sidebarItem && "label" in sidebarItem ? sidebarItem.label : null;
+	const currentNav = "label" in sidebarItem ? sidebarItem.label : null;
 	const currentConversation =
-		sidebarItem && "conversationId" in sidebarItem
-			? sidebarItem.conversationId
-			: null;
+		"conversationId" in sidebarItem ? sidebarItem.conversationId : null;
 	const subpageTitle = showMeetings
 		? MEETINGS_TITLE
 		: showIntegrations
 			? integrationsCopy[language].title
 			: showPlugins
 				? pluginCopy[language].title
-				: null;
-	const lastPage = useRef<WorkspaceRoute | "meet" | null>(null);
+				: showVoice
+					? VOICE_TITLE
+					: null;
+	const lastPage = useRef<WorkspaceRoute | null>(null);
 	useLayoutEffect(() => {
 		if (!workspaceFocused) {
 			lastPage.current = null;
 			return;
 		}
-		const page = !showSubpage && mode === "meet" ? "meet" : route;
-		if (lastPage.current === page) return;
-		lastPage.current = page;
+		if (lastPage.current === route) return;
+		lastPage.current = route;
 		document.title = showMeetings
 			? "Your Meetings | Meeting Agent"
 			: (subpageTitle ?? "Meeting Agent");
@@ -827,18 +793,15 @@ export function AppShell() {
 						? ".meetings-mobile-title"
 						: ".workspace-list-heading h1",
 				)
-			: mode === "meet"
-				? meetHeadingRef.current
-				: hasThread
-					? conversationSectionRef.current
-					: chatHeadingRef.current;
+			: hasThread
+				? conversationSectionRef.current
+				: chatHeadingRef.current;
 		title?.focus({ preventScroll: true });
 	}, [
 		route,
 		showMeetings,
 		showSubpage,
 		subpageTitle,
-		mode,
 		hasThread,
 		workspaceFocused,
 	]);
@@ -900,31 +863,6 @@ export function AppShell() {
 			),
 		[allChatsQuery, allSidebarConversations],
 	);
-
-	useLayoutEffect(() => {
-		if (!showTopbar) return;
-		const indicator = tabIndicatorRef.current;
-		const activeTab =
-			tabMode === "chat" ? chatTabRef.current : meetTabRef.current;
-		const listEl = tablistRef.current;
-		if (!indicator || !activeTab || !listEl) return;
-
-		const sync = () => {
-			indicator.style.transform = `translate3d(${activeTab.offsetLeft}px, 0, 0)`;
-			indicator.style.inlineSize = `${activeTab.offsetWidth}px`;
-		};
-
-		sync();
-		requestAnimationFrame(() => {
-			indicator.dataset.ready = "true";
-		});
-
-		if (typeof ResizeObserver === "undefined") return;
-		const observer = new ResizeObserver(sync);
-		observer.observe(listEl);
-		observer.observe(activeTab);
-		return () => observer.disconnect();
-	}, [showTopbar, tabMode]);
 
 	useLayoutEffect(() => {
 		const before = historyPositions.current;
@@ -1131,11 +1069,6 @@ export function AppShell() {
 
 	useEffect(
 		() => () => {
-			for (const { anim, element } of activeAnimationsRef.current) {
-				anim.cancel();
-				element.style.willChange = "";
-			}
-			activeAnimationsRef.current = [];
 			if (longPressTimer.current !== null)
 				window.clearTimeout(longPressTimer.current);
 			abort.current?.abort();
@@ -1175,40 +1108,24 @@ export function AppShell() {
 		}, 450);
 	}
 
-	function selectWorkspaceMode(
-		nextMode: AppMode,
-		selectConversation?: string,
-		update?: () => void,
-	) {
-		if (showSubpage) {
-			cancelMorph();
-			rememberComposerHeight();
-			// Route and mode must land in the same commit; a render in between
-			// would show the meet tab with the meetings page still mounted.
-			flushSync(() => {
-				setMode(nextMode);
-				update?.();
-				router.push("/app");
-			});
-			setNotice("");
-			return;
-		}
-		switchMode(nextMode, selectConversation ?? activeId, update);
+	function showChatRoute() {
+		if (!showSubpage) return;
+		router.push("/app");
+		setNotice("");
 	}
 
-	function createChat() {
-		selectWorkspaceMode("chat", "", () => {
-			setActiveId("");
-			setVisibleMessageCount(50);
-			setAtLatest(true);
-			setSidebarOpen(false);
-			setFiles([]);
-			setEditingMessageId(null);
-			setRenamingId(null);
-			setOpenHistoryMenu(null);
-			setActiveActionItemId(null);
-		});
-		requestAnimationFrame(() => input.current?.focus());
+	function createChat(focusComposer = true) {
+		setActiveId("");
+		setVisibleMessageCount(50);
+		setAtLatest(true);
+		setSidebarOpen(false);
+		setFiles([]);
+		setEditingMessageId(null);
+		setRenamingId(null);
+		setOpenHistoryMenu(null);
+		setActiveActionItemId(null);
+		showChatRoute();
+		if (focusComposer) requestAnimationFrame(() => input.current?.focus());
 	}
 
 	function deleteConversation(id: string) {
@@ -1257,13 +1174,12 @@ export function AppShell() {
 		conversation: ChatConversation,
 		fromAllChats = false,
 	) {
-		selectWorkspaceMode("chat", conversation.id, () => {
-			setActiveActionItemId(null);
-			setActiveId(conversation.id);
-			setVisibleMessageCount(50);
-			setAtLatest(true);
-			if (!fromAllChats || isMobileLayout) setSidebarOpen(false);
-		});
+		setActiveActionItemId(null);
+		setActiveId(conversation.id);
+		setVisibleMessageCount(50);
+		setAtLatest(true);
+		if (!fromAllChats || isMobileLayout) setSidebarOpen(false);
+		showChatRoute();
 	}
 
 	function renderConversationItem(
@@ -1803,405 +1719,10 @@ export function AppShell() {
 		}
 	}
 
-	function handleSelectMeetingOption(option: MeetingOption) {
-		if (option.id === "in-person") {
-			// TODO: implement mobile in-person meeting recording flow.
-			setNotice("Meeting service is not connected in this preview.");
-			return;
-		}
-		setInvitePlatform(MEETING_INVITE_PLATFORMS[option.id]);
-	}
-
-	function rememberComposerHeight() {
-		const height = composerWrapRef.current?.offsetHeight;
-		if (height)
-			conversationSectionRef.current?.style.setProperty(
-				"--chat-inactive-composer-height",
-				`${height}px`,
-			);
-	}
-
-	function cancelMorph() {
-		transitionGenRef.current += 1;
-		// Drop the exiting elements before cancelling their filled animations,
-		// otherwise they paint once at their base opacity over the destination.
-		flushSync(() => setIsMorphing(false));
-		for (const { anim, element } of activeAnimationsRef.current) {
-			anim.cancel();
-			element.style.willChange = "";
-		}
-		activeAnimationsRef.current = [];
-	}
-
-	function switchMode(
-		nextMode: AppMode,
-		conversationId: string,
-		update?: () => void,
-	) {
-		const transition = getTransition(workspaceView, {
-			route,
-			appMode: nextMode,
-			isEmptyNewChat: !conversationId,
-		});
-		if (transition === "none") {
-			update?.();
-			return;
-		}
-
-		const commit = () => {
-			setMode(nextMode);
-			update?.();
-		};
-		rememberComposerHeight();
-		const stage = stageScrollRef.current?.getBoundingClientRect();
-		const orb = orbRef.current?.getBoundingClientRect();
-		const heading = headingWrapRef.current?.getBoundingClientRect();
-		if (
-			transition !== "morph" ||
-			!stage ||
-			!orb?.width ||
-			!heading?.height ||
-			orb.top < stage.top ||
-			heading.bottom > stage.bottom ||
-			window.matchMedia("(prefers-reduced-motion: reduce)").matches
-		) {
-			cancelMorph();
-			commit();
-			return;
-		}
-
-		const gen = ++transitionGenRef.current;
-		const ease = "cubic-bezier(0.32, 0.72, 0, 1)";
-
-		type Snap = { rect: DOMRect; opacity: number; filter: string };
-		const snap = (el: HTMLElement | null): Snap | null => {
-			if (!el) return null;
-			const rect = el.getBoundingClientRect();
-			if (!rect.width && !rect.height) return null;
-			const cs = getComputedStyle(el);
-			return {
-				rect,
-				opacity: Number.parseFloat(cs.opacity) || 0,
-				filter: cs.filter === "none" ? "blur(0px)" : cs.filter,
-			};
-		};
-
-		const firstOrbRect = orbRef.current?.getBoundingClientRect() ?? null;
-		const firstHeadingRect =
-			headingWrapRef.current?.getBoundingClientRect() ?? null;
-		const chatHeadingSnap = snap(chatHeadingRef.current);
-		const meetHeadingSnap = snap(meetHeadingRef.current);
-		const sugSnaps = Array.from(
-			suggestionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
-				[],
-		).map((btn) => snap(btn));
-		const optSnaps = Array.from(
-			meetOptionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
-				[],
-		).map((btn) => snap(btn));
-		const composerSnap = snap(composerWrapRef.current);
-
-		for (const { anim, element } of activeAnimationsRef.current) {
-			anim.cancel();
-			element.style.willChange = "";
-		}
-		activeAnimationsRef.current = [];
-
-		flushSync(() => {
-			setIsMorphing(true);
-			commit();
-		});
-
-		const pending: Promise<void>[] = [];
-		const track = (
-			element: HTMLElement | null,
-			keyframes: Keyframe[],
-			options: KeyframeAnimationOptions,
-			willChangeProps = "transform, opacity",
-		) => {
-			if (!element) return;
-			element.style.willChange = willChangeProps;
-			const anim = element.animate(keyframes, options);
-			activeAnimationsRef.current.push({ anim, element });
-			pending.push(
-				anim.finished
-					.catch(() => undefined)
-					.then(() => {
-						if (
-							transitionGenRef.current === gen &&
-							!activeAnimationsRef.current.some(
-								(entry) =>
-									entry.element === element &&
-									entry.anim.playState === "running",
-							)
-						) {
-							element.style.willChange = "";
-						}
-					}),
-			);
-		};
-
-		const orbEl = orbRef.current;
-		if (orbEl && firstOrbRect) {
-			const lastOrb = orbEl.getBoundingClientRect();
-			const dx =
-				firstOrbRect.left +
-				firstOrbRect.width / 2 -
-				(lastOrb.left + lastOrb.width / 2);
-			const dy =
-				firstOrbRect.top +
-				firstOrbRect.height / 2 -
-				(lastOrb.top + lastOrb.height / 2);
-			const sx = lastOrb.width ? firstOrbRect.width / lastOrb.width : 1;
-			const sy = lastOrb.height ? firstOrbRect.height / lastOrb.height : 1;
-			track(
-				orbEl,
-				[
-					{
-						transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
-					},
-					{ transform: "translate3d(0, 0, 0) scale(1, 1)" },
-				],
-				{ duration: 480, easing: ease },
-				"transform",
-			);
-		}
-
-		const headingWrap = headingWrapRef.current;
-		if (headingWrap && firstHeadingRect) {
-			const lastHeading = headingWrap.getBoundingClientRect();
-			const hdx =
-				firstHeadingRect.left +
-				firstHeadingRect.width / 2 -
-				(lastHeading.left + lastHeading.width / 2);
-			const hdy =
-				firstHeadingRect.top +
-				firstHeadingRect.height / 2 -
-				(lastHeading.top + lastHeading.height / 2);
-			track(
-				headingWrap,
-				[
-					{ transform: `translate3d(${hdx}px, ${hdy}px, 0)` },
-					{ transform: "translate3d(0, 0, 0)" },
-				],
-				{ duration: 400, easing: ease },
-				"transform",
-			);
-		}
-
-		const outgoingHeading =
-			nextMode === "meet" ? chatHeadingRef.current : meetHeadingRef.current;
-		const outgoingSnap =
-			nextMode === "meet" ? chatHeadingSnap : meetHeadingSnap;
-		const incomingHeading =
-			nextMode === "meet" ? meetHeadingRef.current : chatHeadingRef.current;
-		const incomingSnap =
-			nextMode === "meet" ? meetHeadingSnap : chatHeadingSnap;
-
-		if (outgoingHeading && outgoingSnap) {
-			track(
-				outgoingHeading,
-				[
-					{
-						opacity: outgoingSnap.opacity,
-						transform: "translate3d(0, 0, 0)",
-						filter: outgoingSnap.filter,
-					},
-					{
-						opacity: 0,
-						transform: `translate3d(0, ${nextMode === "meet" ? -8 : 8}px, 0)`,
-						filter: "blur(4px)",
-					},
-				],
-				{ duration: 130, easing: ease, fill: "both" },
-				"transform, opacity, filter",
-			);
-		}
-
-		if (incomingHeading) {
-			const interrupted = (incomingSnap?.opacity ?? 0) > 0.01;
-			track(
-				incomingHeading,
-				[
-					{
-						opacity: incomingSnap?.opacity ?? 0,
-						transform: `translate3d(0, ${interrupted ? 0 : nextMode === "meet" ? 8 : -8}px, 0)`,
-						filter: interrupted
-							? (incomingSnap?.filter ?? "blur(0px)")
-							: "blur(4px)",
-					},
-					{
-						opacity: 1,
-						transform: "translate3d(0, 0, 0)",
-						filter: "blur(0px)",
-					},
-				],
-				{
-					delay: interrupted ? 0 : 140,
-					duration: 240,
-					easing: ease,
-					fill: "both",
-				},
-				"transform, opacity, filter",
-			);
-		}
-
-		const sugButtons = Array.from(
-			suggestionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
-				[],
-		);
-		sugButtons.forEach((btn, index) => {
-			const first = sugSnaps[index];
-			const last = btn.getBoundingClientRect();
-			if (nextMode === "meet") {
-				if (!first) return;
-				const dx = first.rect.left - last.left;
-				const dy = first.rect.top - last.top;
-				track(
-					btn,
-					[
-						{
-							opacity: first.opacity,
-							transform: `translate3d(${dx}px, ${dy}px, 0)`,
-						},
-						{
-							opacity: 0,
-							transform: `translate3d(${dx}px, ${dy - 12}px, 0)`,
-						},
-					],
-					{ delay: index * 15, duration: 100, easing: ease, fill: "both" },
-				);
-			} else {
-				const interrupted = Boolean(first && first.opacity > 0.01);
-				const dx = interrupted && first ? first.rect.left - last.left : 0;
-				const dy = interrupted && first ? first.rect.top - last.top : -12;
-				track(
-					btn,
-					[
-						{
-							opacity: interrupted ? (first?.opacity ?? 0) : 0,
-							transform: `translate3d(${dx}px, ${dy}px, 0)`,
-						},
-						{ opacity: 1, transform: "translate3d(0, 0, 0)" },
-					],
-					{
-						delay: interrupted ? 0 : 160 + index * 35,
-						duration: 220,
-						easing: ease,
-						fill: "both",
-					},
-				);
-			}
-		});
-
-		const optButtons = Array.from(
-			meetOptionsRef.current?.querySelectorAll<HTMLButtonElement>("button") ??
-				[],
-		);
-		optButtons.forEach((btn, index) => {
-			const first = optSnaps[index];
-			const last = btn.getBoundingClientRect();
-			if (nextMode === "meet") {
-				const interrupted = Boolean(first && first.opacity > 0.01);
-				const dx = interrupted && first ? first.rect.left - last.left : 0;
-				const dy = interrupted && first ? first.rect.top - last.top : 16;
-				track(
-					btn,
-					[
-						{
-							opacity: interrupted ? (first?.opacity ?? 0) : 0,
-							transform: `translate3d(${dx}px, ${dy}px, 0)`,
-						},
-						{ opacity: 1, transform: "translate3d(0, 0, 0)" },
-					],
-					{
-						delay: interrupted ? 0 : 160 + index * 45,
-						duration: 180,
-						easing: ease,
-						fill: "both",
-					},
-				);
-			} else if (first) {
-				const dx = first.rect.left - last.left;
-				const dy = first.rect.top - last.top;
-				track(
-					btn,
-					[
-						{
-							opacity: first.opacity,
-							transform: `translate3d(${dx}px, ${dy}px, 0)`,
-						},
-						{
-							opacity: 0,
-							transform: `translate3d(${dx}px, ${dy + 16}px, 0)`,
-						},
-					],
-					{
-						delay: (optButtons.length - 1 - index) * 12,
-						duration: 95,
-						easing: ease,
-						fill: "both",
-					},
-				);
-			}
-		});
-
-		const composerEl = composerWrapRef.current;
-		if (composerEl) {
-			if (nextMode === "meet" && composerSnap) {
-				const lastComposer = composerEl.getBoundingClientRect();
-				const dy = composerSnap.rect.top - lastComposer.top;
-				track(
-					composerEl,
-					[
-						{
-							opacity: composerSnap.opacity,
-							transform: `translate3d(0, ${dy}px, 0)`,
-						},
-						{ opacity: 0, transform: `translate3d(0, ${dy + 16}px, 0)` },
-					],
-					{ duration: 240, easing: ease, fill: "both" },
-				);
-			} else if (nextMode === "chat") {
-				const lastComposer = composerEl.getBoundingClientRect();
-				const interrupted = Boolean(
-					composerSnap && composerSnap.opacity > 0.01,
-				);
-				const dy =
-					interrupted && composerSnap
-						? composerSnap.rect.top - lastComposer.top
-						: 16;
-				track(
-					composerEl,
-					[
-						{
-							opacity: interrupted ? (composerSnap?.opacity ?? 0) : 0,
-							transform: `translate3d(0, ${dy}px, 0)`,
-						},
-						{ opacity: 1, transform: "translate3d(0, 0, 0)" },
-					],
-					{
-						delay: interrupted ? 0 : 120,
-						duration: 240,
-						easing: ease,
-						fill: "both",
-					},
-				);
-			}
-		}
-
-		void Promise.all(pending).then(() => {
-			if (transitionGenRef.current !== gen) return;
-			cancelMorph();
-		});
-	}
-
 	const chatGreeting =
 		language === "id"
 			? `Halo ${accountName}, mau mulai dari mana?`
 			: `Halo ${accountName}, where do we start?`;
-	const composerStateClass =
-		mode === "meet" ? (isMorphing ? " is-exiting" : " is-hidden") : "";
 	const toast = notice && (
 		<div
 			className={`chat-toast${showMeetings ? " meetings-toast" : ""}`}
@@ -2319,22 +1840,22 @@ export function AppShell() {
 											dismissSidebarTooltip();
 											if (label === "New chat") createChat();
 											else if (label === "Your Meetings") {
-												cancelMorph();
 												if (!showMeetings) router.push("/meetings");
 												setSidebarOpen(false);
 												setNotice("");
 											} else if (label === "Integrations") {
-												cancelMorph();
 												if (!showIntegrations) router.push("/integrations");
 												setSidebarOpen(false);
 												setNotice("");
 											} else if (label === "Plugin and Skills") {
-												cancelMorph();
 												if (!showPlugins) router.push("/plugins");
 												setSidebarOpen(false);
 												setNotice("");
-											} else
-												setNotice(`${label} is not part of this chat preview.`);
+											} else if (label === "Voice Recognition") {
+												if (!showVoice) router.push("/voice");
+												setSidebarOpen(false);
+												setNotice("");
+											}
 										}}
 									>
 										<Icon strokeWidth={1.8} aria-hidden />
@@ -2444,7 +1965,7 @@ export function AppShell() {
 						>
 							<Menu aria-hidden />
 						</button>
-						{tabMode === "chat" && active && hasThread && (
+						{active && hasThread && (
 							<div className="chat-topbar-title-wrap">
 								<ConversationTitle
 									conversation={active}
@@ -2480,86 +2001,30 @@ export function AppShell() {
 						</h1>
 					)}
 					{showTopbar && (
-						<>
-							<div
-								ref={tablistRef}
-								className="chat-mode-switch"
-								role="tablist"
-								aria-label="App mode"
-								onKeyDown={(event) => {
-									if (
-										event.key !== "ArrowLeft" &&
-										event.key !== "ArrowRight" &&
-										event.key !== "Home" &&
-										event.key !== "End"
-									)
-										return;
-									event.preventDefault();
-									const next =
-										event.key === "Home"
-											? "chat"
-											: event.key === "End"
-												? "meet"
-												: tabMode === "chat"
-													? "meet"
-													: "chat";
-									selectWorkspaceMode(next);
-									(next === "chat" ? chatTabRef : meetTabRef).current?.focus();
-								}}
+						<div className="chat-topbar-end">
+							<button
+								type="button"
+								className="chat-user-avatar"
+								aria-label={`${accountName} account`}
 							>
-								<span
-									ref={tabIndicatorRef}
-									className="chat-mode-indicator"
-									aria-hidden="true"
-								/>
-								<button
-									ref={chatTabRef}
-									id="mode-tab-chat"
-									type="button"
-									role="tab"
-									aria-selected={tabMode === "chat"}
-									aria-controls="chat-tabpanel"
-									tabIndex={tabMode === "chat" ? 0 : -1}
-									className={tabMode === "chat" ? "selected" : ""}
-									onClick={() => selectWorkspaceMode("chat")}
-								>
-									<MessageCircle size={17} />
-									{copy.chat}
-								</button>
-								<button
-									ref={meetTabRef}
-									id="mode-tab-meet"
-									type="button"
-									role="tab"
-									aria-selected={tabMode === "meet"}
-									aria-controls="meet-tabpanel"
-									tabIndex={tabMode === "meet" ? 0 : -1}
-									className={tabMode === "meet" ? "selected" : ""}
-									onClick={() => selectWorkspaceMode("meet")}
-								>
-									<Sparkles size={17} />
-									{copy.meet}
-								</button>
-							</div>
-							<div className="chat-topbar-end">
-								<button
-									type="button"
-									className="chat-user-avatar"
-									aria-label={`${accountName} account`}
-								>
-									{accountName.charAt(0).toUpperCase()}
-								</button>
-								{toast}
-							</div>
-						</>
+								{accountName.charAt(0).toUpperCase()}
+							</button>
+							{toast}
+						</div>
 					)}
 				</header>
-				<WorkspaceTransition view={workspaceView} morphing={isMorphing}>
+				<WorkspaceTransition view={workspaceView}>
 					{showMeetings && (
 						<MeetingsPage
-							meetings={MOCK_MEETINGS}
-							onNewMeeting={() => selectWorkspaceMode("meet")}
+							meetings={meetings}
+							onNewMeeting={() => createChat(false)}
 							onNotice={setNotice}
+						/>
+					)}
+					{showVoice && (
+						<VoicePage
+							profiles={voiceProfiles}
+							onProfilesChange={setVoiceProfiles}
 						/>
 					)}
 					{showIntegrations && (
@@ -2580,40 +2045,26 @@ export function AppShell() {
 						className={`chat-stage-host${showSubpage ? " is-obscured" : ""}`}
 						inert={showSubpage || undefined}
 					>
-						<ChatMeetStage
-							mode={mode}
-							hidden={mode === "chat" && hasThread}
-							isMorphing={isMorphing}
-							chatGreeting={chatGreeting}
-							suggestions={suggestions}
-							language={language}
-							onPickSuggestion={(text) => {
-								setDrafts((current) => ({
-									...current,
-									[active?.id ?? "new"]: text,
-								}));
-								input.current?.focus();
-							}}
-							onSelectMeetingOption={handleSelectMeetingOption}
-							stageScrollRef={stageScrollRef}
-							orbRef={orbRef}
-							headingWrapRef={headingWrapRef}
-							chatHeadingRef={chatHeadingRef}
-							meetHeadingRef={meetHeadingRef}
-							suggestionsRef={suggestionsRef}
-							meetOptionsRef={meetOptionsRef}
-						/>
+						{!showSubpage && !hasThread && (
+							<ChatHome
+								greeting={chatGreeting}
+								headingRef={chatHeadingRef}
+								onPickAction={(text) => {
+									setDrafts((current) => ({
+										...current,
+										[active?.id ?? "new"]: text,
+									}));
+									input.current?.focus();
+								}}
+								onNotice={setNotice}
+							/>
+						)}
 						{active && hasThread && (
 							<section
 								ref={conversationSectionRef}
 								tabIndex={-1}
-								className={`chat-conversation${mode === "meet" ? " is-inactive-panel" : ""}`}
-								role="tabpanel"
-								id="chat-tabpanel"
-								aria-labelledby="mode-tab-chat"
+								className="chat-conversation"
 								aria-label="Conversation"
-								inert={mode !== "chat" || undefined}
-								aria-hidden={mode !== "chat" || undefined}
 							>
 								<div className="chat-message-list">
 									{activeThread.length > visibleMessageCount && (
@@ -2905,12 +2356,7 @@ export function AppShell() {
 								)}
 							</section>
 						)}
-						<div
-							ref={composerWrapRef}
-							className={`chat-composer-wrap${composerStateClass}`}
-							inert={mode !== "chat" || undefined}
-							aria-hidden={mode !== "chat" || undefined}
-						>
+						<div className="chat-composer-wrap">
 							<section
 								className="chat-composer"
 								aria-label="Message composer and file drop area"
@@ -3032,18 +2478,6 @@ export function AppShell() {
 				</WorkspaceTransition>
 				{!showTopbar && toast}
 			</main>
-			{invitePlatform && (
-				<MeetingInviteSheet
-					key={invitePlatform.id}
-					platform={invitePlatform}
-					onDismiss={() => setInvitePlatform(null)}
-					onSubmitLink={() => {
-						// TODO: connect to backend meeting service.
-						setInvitePlatform(null);
-						setNotice("Meeting service is not connected in this preview.");
-					}}
-				/>
-			)}
 			{allChatsOpen && (
 				<Sheet
 					title={copy.allChats}

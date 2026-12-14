@@ -1,9 +1,21 @@
+// biome-ignore-all lint/correctness/noReactNativeRawText: Notes render in the browser DOM.
 import { highlightText } from "@speed-highlight/core";
 import { useQuery } from "@tanstack/react-query";
+import { useLocalSearchParams } from "expo-router";
 import katex from "katex";
 import { Marked, type Tokens } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
-import { Screen } from "../components/product";
+import { useEffect, useState } from "react";
+import { AppLink, Screen } from "../components/product";
+import { captureModeConfig } from "../features/meetings/capture-mode";
+import {
+	formatDuration,
+	formatMeetingDate,
+	getMeetingCaptureMode,
+	getMeetingPlatform,
+	MOCK_MEETINGS,
+	readDeletedMeetingIds,
+} from "../features/meetings/meeting-data";
 
 const payload = '{"owner": "Team", "due": "Friday"}';
 const sample = [
@@ -67,7 +79,7 @@ const documentBody = markdown
 	})
 	.replace("<p>FORMULA_PLACEHOLDER</p>", formula);
 
-export default function Notes() {
+function SampleNotes() {
 	const highlight = useQuery({
 		queryKey: ["sample-payload-highlight"],
 		queryFn: () => highlightText(payload, "json"),
@@ -86,5 +98,55 @@ export default function Notes() {
 			/>
 			{/* biome-ignore-end lint/security/noDangerouslySetInnerHtml: End of fixture rendering. */}
 		</Screen>
+	);
+}
+
+function MeetingNotes({ id }: { id: string }) {
+	const [deleted, setDeleted] = useState(false);
+	useEffect(() => setDeleted(readDeletedMeetingIds().includes(id)), [id]);
+	const meeting = deleted
+		? undefined
+		: MOCK_MEETINGS.find((entry) => entry.id === id);
+
+	return (
+		<Screen subpage backHref="/meetings">
+			<article className="meeting-notes">
+				{meeting ? (
+					<>
+						<h1>{meeting.title}</h1>
+						<p>
+							<time dateTime={meeting.createdAt}>
+								{formatMeetingDate(meeting.createdAt)}
+							</time>
+							{" · "}
+							{formatDuration(meeting.durationSec)}
+							{" · "}
+							{getMeetingPlatform(meeting) ??
+								captureModeConfig[getMeetingCaptureMode(meeting)].source}
+						</p>
+						<h2>Meeting notes</h2>
+						<p>
+							{meeting.summary ??
+								"No notes are available for this meeting yet."}
+						</p>
+					</>
+				) : (
+					<>
+						<h1>Meeting unavailable</h1>
+						<p>This meeting could not be found in the preview.</p>
+						<AppLink href="/meetings">Back to Your Meetings</AppLink>
+					</>
+				)}
+			</article>
+		</Screen>
+	);
+}
+
+export default function Notes() {
+	const { meeting } = useLocalSearchParams<{ meeting?: string }>();
+	return meeting ? (
+		<MeetingNotes key={meeting} id={meeting} />
+	) : (
+		<SampleNotes />
 	);
 }

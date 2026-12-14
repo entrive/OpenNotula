@@ -1,51 +1,45 @@
 // biome-ignore-all lint/correctness/noReactNativeRawText: This view renders in the browser DOM.
-import AudioLines from "lucide-react-native/icons/audio-lines";
-import CalendarDays from "lucide-react-native/icons/calendar-days";
-import Check from "lucide-react-native/icons/check";
-import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
-import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
-import { useState } from "react";
-import { AppButton } from "../../components/product";
+import { useId, useRef, useState } from "react";
+import { AppButton, AppLink } from "../../components/product";
 import { WorkspaceListCard } from "../../components/workspace-list-card";
-import { WorkspaceListPage } from "../../components/workspace-list-page";
-import { WorkspaceMenu } from "../../components/workspace-menu";
 import {
+	WorkspaceDeleteDialog,
+	WorkspaceFilterGroup,
+	WorkspaceFilterReset,
+	WorkspacePill,
+	WorkspaceStatus,
+} from "../../components/workspace-list-controls";
+import { WorkspaceListPage } from "../../components/workspace-list-page";
+import { captureModeConfig } from "./capture-mode";
+import {
+	deletePreviewMeeting,
 	formatDuration,
 	formatMeetingDate,
+	getMeetingCaptureMode,
+	getMeetingPlatform,
+	getMeetingStatus,
+	groupMeetings,
 	type Meeting,
+	type MeetingCategory,
+	type MeetingSort,
+	readDeletedMeetingIds,
 } from "./meeting-data";
+import { MeetingParticipants } from "./meeting-participants";
 
 export const MEETINGS_TITLE = "Meeting kamu";
 
-// Ganti file ini dengan ilustrasi empty state (rasio ±4:3, PNG/SVG transparan).
-const MEETINGS_EMPTY_IMAGE = "/illustrations/meetings-empty.svg";
+const categories = [
+	{ id: "all", label: "All" },
+	{ id: "needs_speaker", label: "Need speaker" },
+	{ id: "summarized", label: "Summarized" },
+] as const;
 
 const sortOptions = [
 	{ id: "newest", label: "Terbaru" },
-	{ id: "oldest", label: "Terlama" },
+	{ id: "oldest", label: "Lama" },
 ] as const;
-
-function MeetingsEmptyIllustration() {
-	const [failed, setFailed] = useState(false);
-	return (
-		<div className="meetings-illustration" aria-hidden="true">
-			{failed ? (
-				<div className="meetings-illustration-placeholder">
-					<CalendarDays size={32} />
-					<span>Illustration placeholder</span>
-				</div>
-			) : (
-				<img
-					src={MEETINGS_EMPTY_IMAGE}
-					alt=""
-					onError={() => setFailed(true)}
-				/>
-			)}
-		</div>
-	);
-}
 
 function NewMeetingButton({
 	label,
@@ -67,6 +61,73 @@ function NewMeetingButton({
 	);
 }
 
+function MeetingRow({
+	meeting,
+	now,
+	onDelete,
+}: {
+	meeting: Meeting;
+	now: Date;
+	onDelete: () => void;
+}) {
+	const status = getMeetingStatus(meeting);
+	const needsSpeaker = status === "needs_speaker";
+	const statusLabel = needsSpeaker ? "Needs speaker ID" : "Summarized";
+	const capture = captureModeConfig[getMeetingCaptureMode(meeting)];
+	const Icon = capture.icon;
+	const href = { pathname: "/notes", params: { meeting: meeting.id } } as const;
+
+	return (
+		<li className="meeting-row">
+			<span className="meeting-row-icon">
+				<Icon size={18} aria-hidden />
+			</span>
+			<div className="meeting-row-content">
+				<div className="meeting-row-heading">
+					<h3 className="meeting-row-title">
+						<AppLink href={href} className="meeting-row-link">
+							{meeting.title}
+							<span className="sr-only">, {statusLabel}</span>
+						</AppLink>
+					</h3>
+					<WorkspaceStatus
+						tone={needsSpeaker ? "attention" : "success"}
+						href={needsSpeaker ? "/voice?category=unregistered" : undefined}
+					>
+						{statusLabel}
+					</WorkspaceStatus>
+				</div>
+				{meeting.summary && (
+					<p className="meeting-row-summary">{meeting.summary}</p>
+				)}
+				<div className="meeting-row-meta">
+					<time dateTime={meeting.createdAt}>
+						{formatMeetingDate(meeting.createdAt, now)}
+					</time>
+					<span aria-hidden="true">·</span>
+					<span>{formatDuration(meeting.durationSec)}</span>
+					<span aria-hidden="true">·</span>
+					<span>{getMeetingPlatform(meeting) ?? capture.source}</span>
+				</div>
+			</div>
+			<div className="meeting-row-actions">
+				<MeetingParticipants meeting={meeting} />
+				<WorkspacePill href={href}>
+					View notes<span className="sr-only"> for {meeting.title}</span>
+				</WorkspacePill>
+				<button
+					type="button"
+					className="meeting-delete"
+					aria-label={`Delete ${meeting.title}`}
+					onClick={onDelete}
+				>
+					<Trash2 size={16} aria-hidden />
+				</button>
+			</div>
+		</li>
+	);
+}
+
 export function MeetingsPage({
 	meetings,
 	loading = false,
@@ -79,25 +140,40 @@ export function MeetingsPage({
 	onNotice: (message: string) => void;
 }) {
 	const [query, setQuery] = useState("");
-	const [sort, setSort] =
-		useState<(typeof sortOptions)[number]["id"]>("newest");
-	const [openMenu, setOpenMenu] = useState<string | null>(null);
-	const normalizedQuery = query.trim().toLocaleLowerCase();
-	const matches = meetings
-		.filter(({ title }) => title.toLocaleLowerCase().includes(normalizedQuery))
-		.sort((a, b) => {
-			const difference = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-			return sort === "oldest" ? difference : -difference;
-		});
-	function toggleMenu(id: string) {
-		setOpenMenu((current) => (current === id ? null : id));
+	const [category, setCategory] = useState<MeetingCategory>("all");
+	const [sort, setSort] = useState<MeetingSort>("newest");
+	const [filterOpen, setFilterOpen] = useState(false);
+	const [deletedIds, setDeletedIds] = useState(readDeletedMeetingIds);
+	const [deleteTarget, setDeleteTarget] = useState<Meeting | null>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const searchName = useId();
+	const now = new Date();
+	const active = category !== "all" || sort !== "newest";
+	const available = meetings.filter(({ id }) => !deletedIds.includes(id));
+	const groups = groupMeetings(available, { query, category, sort }, now);
+
+	function resetFilter() {
+		setCategory("all");
+		setSort("newest");
 	}
-	function closeMenu() {
-		setOpenMenu(null);
+
+	function resetSearchAndFilter() {
+		resetFilter();
+		setQuery("");
+	}
+
+	function confirmDelete(meeting: Meeting) {
+		setDeletedIds(deletePreviewMeeting(meeting.id, deletedIds));
+		setDeleteTarget(null);
+		onNotice("Meeting deleted from this preview.");
+		requestAnimationFrame(() =>
+			listRef.current?.focus({ preventScroll: true }),
+		);
 	}
 
 	return (
 		<WorkspaceListPage
+			className="meetings-page"
 			title={MEETINGS_TITLE}
 			action={<NewMeetingButton label="New Meeting" onClick={onNewMeeting} />}
 			footer={
@@ -112,133 +188,121 @@ export function MeetingsPage({
 				label: "Cari meeting",
 			}}
 			filter={{
-				open: openMenu === "sort",
-				triggerLabel: "Filter",
-				onToggle: () => toggleMenu("sort"),
-				onClose: closeMenu,
-				children: (close) =>
-					sortOptions.map(({ id, label }) => (
-						<button
-							key={id}
-							type="button"
-							role="menuitemradio"
-							aria-checked={sort === id}
+				kind: "dialog",
+				menuClassName: "meetings-filter-popover",
+				active,
+				open: filterOpen,
+				triggerLabel: active ? "Filter (active)" : "Filter",
+				onToggle: () => setFilterOpen(!filterOpen),
+				onClose: () => setFilterOpen(false),
+				children: (close) => (
+					<>
+						<WorkspaceFilterGroup
+							label="Category"
+							options={categories}
+							value={category}
+							onChange={setCategory}
+						/>
+						<WorkspaceFilterGroup
+							label="Time"
+							options={sortOptions}
+							value={sort}
+							onChange={setSort}
+						/>
+						<WorkspaceFilterReset
 							onClick={() => {
-								setSort(id);
+								resetFilter();
 								close();
 							}}
-						>
-							<span>{label}</span>
-							{sort === id && <Check size={15} aria-hidden />}
-						</button>
-					)),
+						/>
+					</>
+				),
 			}}
 		>
-			{loading ? (
-				<div role="status">
-					<span className="sr-only">Memuat meeting...</span>
-					<ul className="meetings-list" aria-hidden="true">
-						{[1, 2, 3].map((row) => (
-							<WorkspaceListCard className="meetings-skeleton" key={row}>
-								<span />
-								<span />
-							</WorkspaceListCard>
-						))}
-					</ul>
-				</div>
-			) : matches.length > 0 ? (
-				<ul className="meetings-list" aria-label="Daftar meeting">
-					{matches.map((meeting) => {
-						const date = formatMeetingDate(meeting.createdAt);
-						const duration = formatDuration(meeting.durationSec);
-						const menuId = `meeting:${meeting.id}`;
-						return (
-							<WorkspaceListCard key={meeting.id} className="meetings-card">
-								<button
-									type="button"
-									className="meetings-card-open"
-									aria-label={`${meeting.title}, ${date}, ${duration}`}
-									onClick={() => {
-										// TODO: Open the meeting details route when it is available.
-										onNotice(
-											"Meeting details are not available in this preview.",
-										);
-									}}
-								>
-									<strong>{meeting.title}</strong>
-									<span className="meetings-card-meta">
-										<span>
-											<CalendarDays size={16} aria-hidden />
-											<time dateTime={meeting.createdAt}>{date}</time>
+			<section
+				className="meeting-list-content"
+				ref={listRef}
+				tabIndex={-1}
+				aria-label="Daftar meeting"
+			>
+				{loading ? (
+					<div role="status">
+						<span className="sr-only">Memuat meeting...</span>
+						<ul className="meetings-list" aria-hidden="true">
+							{[1, 2, 3].map((row) => (
+								<WorkspaceListCard className="meetings-skeleton" key={row}>
+									<span />
+									<span />
+								</WorkspaceListCard>
+							))}
+						</ul>
+					</div>
+				) : groups.length > 0 ? (
+					<div className="meeting-groups">
+						{groups.map(({ id, label, meetings }, index) => (
+							<section key={id} aria-labelledby={`${searchName}-${id}`}>
+								<div className="meeting-group-heading">
+									<h2
+										className="meeting-group-label"
+										id={`${searchName}-${id}`}
+									>
+										{label}
+									</h2>
+									{index === 0 && (
+										<span className="meeting-sort-label">
+											{sort === "newest"
+												? "Sorted by most recent"
+												: "Sorted by oldest"}
 										</span>
-										<span aria-hidden="true">•</span>
-										<span>
-											<AudioLines size={16} aria-hidden />
-											{duration}
-										</span>
-									</span>
-								</button>
-								<WorkspaceMenu
-									open={openMenu === menuId}
-									align="end"
-									triggerLabel={`Opsi meeting ${meeting.title}`}
-									triggerClassName="chat-icon-button meetings-card-menu"
-									triggerContent={<EllipsisVertical size={18} aria-hidden />}
-									menuClassName="workspace-list-menu"
-									onToggle={() => toggleMenu(menuId)}
-									onClose={closeMenu}
-								>
-									{(close) => (
-										<>
-											<button
-												role="menuitem"
-												type="button"
-												onClick={() => {
-													close();
-													onNotice(
-														"Renaming meetings is not available in this preview.",
-													);
-												}}
-											>
-												<Pencil size={15} aria-hidden />
-												Ubah nama
-											</button>
-											<button
-												role="menuitem"
-												type="button"
-												className="is-destructive"
-												onClick={() => {
-													close();
-													onNotice(
-														"Deleting meetings is not available in this preview.",
-													);
-												}}
-											>
-												<Trash2 size={15} aria-hidden />
-												Hapus
-											</button>
-										</>
 									)}
-								</WorkspaceMenu>
-							</WorkspaceListCard>
-						);
-					})}
-				</ul>
-			) : meetings.length > 0 ? (
-				<div className="meetings-empty meetings-no-results" role="status">
-					<h2>Tidak ada hasil</h2>
-					<p>Coba kata kunci lain.</p>
-				</div>
-			) : (
-				<div className="meetings-empty">
-					<MeetingsEmptyIllustration />
-					<h2>Belum ada meeting</h2>
-					<p>
-						Mulai buat meeting baru Anda untuk merekam, membuat ringkasan, atau
-						melihat riwayat rapat di sini.
-					</p>
-					<NewMeetingButton label="Buat Meeting Baru" onClick={onNewMeeting} />
-				</div>
+								</div>
+								<ul className="meeting-group-list">
+									{meetings.map((meeting) => (
+										<MeetingRow
+											key={meeting.id}
+											meeting={meeting}
+											now={now}
+											onDelete={() => setDeleteTarget(meeting)}
+										/>
+									))}
+								</ul>
+							</section>
+						))}
+					</div>
+				) : available.length > 0 || active || query.trim() ? (
+					<div className="meetings-empty meetings-no-results">
+						<h2 role="status">Tidak ada meeting yang cocok</h2>
+						<button
+							type="button"
+							className="meeting-view-notes meeting-reset-results"
+							onClick={resetSearchAndFilter}
+						>
+							Reset filter
+						</button>
+					</div>
+				) : (
+					<div className="meetings-empty">
+						<h2>Belum ada meeting</h2>
+						<p>
+							Mulai buat meeting baru Anda untuk merekam, membuat ringkasan,
+							atau melihat riwayat rapat di sini.
+						</p>
+						<NewMeetingButton
+							label="Buat Meeting Baru"
+							onClick={onNewMeeting}
+						/>
+					</div>
+				)}
+			</section>
+			{deleteTarget && (
+				<WorkspaceDeleteDialog
+					title="Delete meeting?"
+					confirmLabel="Delete meeting"
+					onDismiss={() => setDeleteTarget(null)}
+					onDelete={() => confirmDelete(deleteTarget)}
+				>
+					“{deleteTarget.title}” will be removed from this preview.
+				</WorkspaceDeleteDialog>
 			)}
 		</WorkspaceListPage>
 	);
