@@ -106,8 +106,11 @@ export function getMeetingStatus(meeting: Meeting): MeetingStatus {
 	return meeting.hasUnidentified ? "needs_speaker" : "summarized";
 }
 
-export function speakerInitials(name: string) {
-	const words = name.trim().split(/\s+/);
+export function getInitials(name: string) {
+	const words = name
+		.replace(/\s*\(You\)\s*$/i, "")
+		.trim()
+		.split(/\s+/);
 	const initials =
 		words.length > 1
 			? (Array.from(words[0])[0] ?? "") +
@@ -116,11 +119,13 @@ export function speakerInitials(name: string) {
 	return Array.from(initials.toLocaleUpperCase()).slice(0, 2).join("");
 }
 
+export { getInitials as speakerInitials };
+
 export function getMeetingParticipants(meeting: Meeting) {
 	const speakers = meeting.speakers.map(({ id, name }) => ({
 		id,
 		name,
-		initials: speakerInitials(name),
+		initials: getInitials(name),
 		isGuest: false,
 	}));
 	return meeting.hasUnidentified

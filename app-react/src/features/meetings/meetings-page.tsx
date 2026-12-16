@@ -1,4 +1,6 @@
 // biome-ignore-all lint/correctness/noReactNativeRawText: This view renders in the browser DOM.
+import CalendarDays from "lucide-react-native/icons/calendar-days";
+import ListFilter from "lucide-react-native/icons/list-filter";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useId, useRef, useState } from "react";
@@ -70,60 +72,72 @@ function MeetingRow({
 	now: Date;
 	onDelete: () => void;
 }) {
+	const titleId = useId();
 	const status = getMeetingStatus(meeting);
 	const needsSpeaker = status === "needs_speaker";
 	const statusLabel = needsSpeaker ? "Needs speaker ID" : "Summarized";
 	const capture = captureModeConfig[getMeetingCaptureMode(meeting)];
-	const Icon = capture.icon;
+	const Icon = capture.solidIcon;
 	const href = { pathname: "/notes", params: { meeting: meeting.id } } as const;
 
 	return (
-		<li className="meeting-row">
-			<span className="meeting-row-icon">
-				<Icon size={18} aria-hidden />
-			</span>
-			<div className="meeting-row-content">
-				<div className="meeting-row-heading">
-					<h3 className="meeting-row-title">
-						<AppLink href={href} className="meeting-row-link">
-							{meeting.title}
-							<span className="sr-only">, {statusLabel}</span>
-						</AppLink>
-					</h3>
-					<WorkspaceStatus
-						tone={needsSpeaker ? "attention" : "success"}
-						href={needsSpeaker ? "/voice?category=unregistered" : undefined}
+		<li className="meeting-list-item">
+			<article className="meeting-row" aria-labelledby={titleId}>
+				<div className="meeting-row-info">
+					<span className="meeting-row-icon">
+						<Icon size={20} />
+					</span>
+					<div className="meeting-row-content">
+						<div className="meeting-row-heading">
+							<h3 className="meeting-row-title" id={titleId}>
+								<AppLink href={href} className="meeting-row-link">
+									{meeting.title}
+								</AppLink>
+							</h3>
+							<WorkspaceStatus
+								tone={needsSpeaker ? "attention" : "success"}
+								href={needsSpeaker ? "/voice?category=unregistered" : undefined}
+								onClick={(event) => event.stopPropagation()}
+							>
+								{statusLabel}
+							</WorkspaceStatus>
+						</div>
+						{meeting.summary && (
+							<p className="meeting-row-summary">{meeting.summary}</p>
+						)}
+						<div className="meeting-row-meta">
+							<span className="meeting-row-date">
+								<CalendarDays
+									className="meeting-row-date-icon"
+									size={14}
+									aria-hidden
+								/>
+								<time dateTime={meeting.createdAt}>
+									{formatMeetingDate(meeting.createdAt, now)}
+								</time>
+							</span>
+							<span aria-hidden="true">·</span>
+							<span>{formatDuration(meeting.durationSec)}</span>
+							<span aria-hidden="true">·</span>
+							<span>{getMeetingPlatform(meeting) ?? capture.source}</span>
+						</div>
+					</div>
+				</div>
+				<div className="meeting-row-actions">
+					<MeetingParticipants meeting={meeting} />
+					<WorkspacePill href={href} className="meeting-row-notes">
+						View notes<span className="sr-only"> for {meeting.title}</span>
+					</WorkspacePill>
+					<button
+						type="button"
+						className="meeting-delete"
+						aria-label={`Delete ${meeting.title}`}
+						onClick={onDelete}
 					>
-						{statusLabel}
-					</WorkspaceStatus>
+						<Trash2 size={16} aria-hidden />
+					</button>
 				</div>
-				{meeting.summary && (
-					<p className="meeting-row-summary">{meeting.summary}</p>
-				)}
-				<div className="meeting-row-meta">
-					<time dateTime={meeting.createdAt}>
-						{formatMeetingDate(meeting.createdAt, now)}
-					</time>
-					<span aria-hidden="true">·</span>
-					<span>{formatDuration(meeting.durationSec)}</span>
-					<span aria-hidden="true">·</span>
-					<span>{getMeetingPlatform(meeting) ?? capture.source}</span>
-				</div>
-			</div>
-			<div className="meeting-row-actions">
-				<MeetingParticipants meeting={meeting} />
-				<WorkspacePill href={href}>
-					View notes<span className="sr-only"> for {meeting.title}</span>
-				</WorkspacePill>
-				<button
-					type="button"
-					className="meeting-delete"
-					aria-label={`Delete ${meeting.title}`}
-					onClick={onDelete}
-				>
-					<Trash2 size={16} aria-hidden />
-				</button>
-			</div>
+			</article>
 		</li>
 	);
 }
@@ -253,6 +267,11 @@ export function MeetingsPage({
 											{sort === "newest"
 												? "Sorted by most recent"
 												: "Sorted by oldest"}
+											<ListFilter
+												className="meeting-sort-icon"
+												size={14}
+												aria-hidden
+											/>
 										</span>
 									)}
 								</div>

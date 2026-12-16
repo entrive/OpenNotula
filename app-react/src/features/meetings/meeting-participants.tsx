@@ -11,6 +11,8 @@ export function MeetingParticipants({ meeting }: { meeting: Meeting }) {
 	const participants = getMeetingParticipants(meeting);
 	const overflow = participants.length > 3 ? participants.length - 2 : 0;
 	const visible = overflow > 0 ? participants.slice(0, 2) : participants;
+	const names = visible.map(({ name }) => name);
+	if (overflow > 0) names.push(`${overflow} more`);
 
 	useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
@@ -27,13 +29,21 @@ export function MeetingParticipants({ meeting }: { meeting: Meeting }) {
 	}
 
 	return (
-		<div className="meeting-participants">
+		// biome-ignore lint/a11y/useSemanticElements: These chips group participant information, not form controls.
+		<div
+			className="meeting-participants"
+			role="group"
+			aria-label={
+				names.length ? `Participants: ${names.join(", ")}` : undefined
+			}
+		>
 			{visible.map(({ id, name, initials, isGuest }) => (
 				<WorkspaceSpeakerChip
 					key={isGuest ? "guest" : `speaker-${id}`}
 					name={name}
 					initials={initials}
 					guest={isGuest}
+					ariaHidden
 				/>
 			))}
 			{overflow > 0 && (
@@ -49,8 +59,15 @@ export function MeetingParticipants({ meeting }: { meeting: Meeting }) {
 					}}
 					onClose={close}
 					triggerLabel={`Participants for ${meeting.title}, ${overflow} more`}
-					triggerClassName="meeting-participant meeting-participant-overflow"
-					triggerContent={`${overflow}+`}
+					triggerClassName="meeting-participant-overflow"
+					triggerContent={
+						<span
+							className="meeting-participant meeting-participant-count"
+							aria-hidden="true"
+						>
+							+{overflow}
+						</span>
+					}
 					menuClassName="meeting-participants-popover"
 				>
 					{() => (

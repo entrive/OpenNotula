@@ -95,13 +95,15 @@ function Anchor({
 
 export function AppLink({
 	children,
+	onClick,
 	...props
 }: Pick<ComponentProps<typeof Link>, "href" | "dismissTo" | "className"> & {
 	children: ReactNode;
+	onClick?: ComponentProps<"a">["onClick"];
 }) {
 	return (
 		<Link {...props} asChild>
-			<Anchor>{children}</Anchor>
+			<Anchor onClick={onClick}>{children}</Anchor>
 		</Link>
 	);
 }

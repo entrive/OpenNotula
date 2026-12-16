@@ -50,10 +50,12 @@ export function WorkspaceStatus({
 	tone,
 	children,
 	href,
+	onClick,
 }: {
 	tone: "attention" | "success" | "neutral";
 	children: ReactNode;
 	href?: ComponentProps<typeof AppLink>["href"];
+	onClick?: ComponentProps<typeof AppLink>["onClick"];
 }) {
 	const variant = {
 		attention: "needs-speaker",
@@ -62,7 +64,7 @@ export function WorkspaceStatus({
 	}[tone];
 	const className = `meeting-status meeting-status-${variant}`;
 	return href ? (
-		<AppLink href={href} className={className}>
+		<AppLink href={href} className={className} onClick={onClick}>
 			{children}
 		</AppLink>
 	) : (
@@ -75,16 +77,19 @@ export function WorkspaceSpeakerChip({
 	initials,
 	guest = false,
 	className = "",
+	ariaHidden,
 }: {
 	name: string;
 	initials: string;
 	guest?: boolean;
 	className?: string;
+	ariaHidden?: boolean;
 }) {
 	return (
 		<span
 			role="img"
-			aria-label={name}
+			aria-label={ariaHidden ? undefined : name}
+			aria-hidden={ariaHidden}
 			title={name}
 			className={`meeting-participant${guest ? " meeting-participant-guest" : ""} ${className}`.trim()}
 		>
