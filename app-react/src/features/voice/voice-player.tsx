@@ -112,6 +112,7 @@ export function VoicePlayer({
 		!profile.sampleAudioUrl || playback.failedIds.has(profile.id);
 	const seconds = Math.max(0, Math.ceil(duration - position));
 	const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+	const roundedPosition = Math.round(position * 10) / 10;
 	const accent =
 		position > 0
 			? position / duration
@@ -125,7 +126,7 @@ export function VoicePlayer({
 			title={disabled ? "Sample tidak tersedia" : undefined}
 		>
 			<button
-				className="voice-play"
+				className={`voice-play${playing ? "" : " is-idle"}`}
 				type="button"
 				aria-label={`${playing ? "Pause" : "Play"} sample of ${name}`}
 				disabled={disabled}
@@ -143,7 +144,7 @@ export function VoicePlayer({
 						const offset = index / waveform.length;
 						return (
 							<span
-								key={offset * duration}
+								key={offset}
 								className={`voice-waveform-bar${offset < accent ? " is-played" : ""}`}
 								style={{ blockSize: `${value * 100}%` }}
 							/>
@@ -158,6 +159,9 @@ export function VoicePlayer({
 					step={0.1}
 					value={position}
 					aria-label={`Seek sample of ${name}`}
+					aria-valuemin={0}
+					aria-valuemax={duration}
+					aria-valuenow={roundedPosition}
 					aria-valuetext={`${position.toFixed(1)} of ${duration} seconds`}
 					disabled={disabled}
 					onChange={(event) =>

@@ -2,6 +2,7 @@
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import UserSearch from "lucide-react-native/icons/user-search";
+import Volume2 from "lucide-react-native/icons/volume-2";
 import { useEffect, useId, useRef, useState } from "react";
 import {
 	WorkspaceDeleteDialog,
@@ -77,6 +78,7 @@ function VoiceRow({
 }) {
 	const guest = profile.kind === "guest";
 	const name = voiceLabel(profile);
+	const fullTitle = guest ? `${name} (ID)` : name;
 	const actionLabel = guest ? "Assign name" : "Rename";
 	const date = formatMeetingDate(profile.lastSeenAt);
 	const context = guest
@@ -87,7 +89,8 @@ function VoiceRow({
 		<li className={`voice-row${highlight ? " is-recently-named" : ""}`}>
 			{guest ? (
 				<span className="voice-avatar voice-guest-icon">
-					<UserSearch size={20} aria-hidden />
+					<Volume2 className="voice-icon-mobile" size={20} aria-hidden />
+					<UserSearch className="voice-icon-desktop" size={20} aria-hidden />
 				</span>
 			) : (
 				<WorkspaceSpeakerChip
@@ -98,9 +101,8 @@ function VoiceRow({
 			)}
 			<div className="voice-identity">
 				<div className="voice-row-heading">
-					<h3 className="voice-row-title">
-						{name}
-						{guest && " (ID)"}
+					<h3 className="voice-row-title" title={fullTitle}>
+						{fullTitle}
 					</h3>
 					<WorkspaceStatus tone={guest ? "neutral" : "success"}>
 						{guest ? "Unregistered" : "Named"}
@@ -132,7 +134,8 @@ function VoiceRow({
 					disabled={profile.isSelf}
 					onClick={(event) => onAction("delete", profile, event.currentTarget)}
 				>
-					<Trash2 size={16} aria-hidden />
+					<Trash2 className="voice-icon-desktop" size={16} aria-hidden />
+					<Trash2 className="voice-icon-mobile" size={21} aria-hidden />
 				</button>
 			</span>
 		</li>
