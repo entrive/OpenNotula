@@ -99,46 +99,48 @@ export function VoiceNameDialog({
 							setError("");
 						}}
 					/>
-					{error && (
-						<p
-							className="voice-name-error"
-							id={`${inputId}-error`}
-							role="alert"
-						>
-							{error}
-						</p>
-					)}
-					{suggestions.length > 0 && (
-						<ul
-							className="voice-name-suggestions"
-							aria-label="Profil suara yang cocok"
-						>
-							{suggestions.map(
-								(other) =>
-									other.kind === "named" && (
-										<li key={other.id}>
-											<button
-												type="button"
-												className="voice-name-choice"
-												onClick={() => {
-													setName(other.displayName);
-													setConfirmId(other.id);
-													setError("");
-												}}
-											>
-												{voiceLabel(other)}
-											</button>
-										</li>
-									),
-							)}
-						</ul>
-					)}
-					{target && (
-						<p className="voice-merge-confirmation" role="status">
-							Gabungkan ke {voiceLabel(target)}? Sample profil tersebut akan
-							dipertahankan.
-						</p>
-					)}
+					<div className="voice-name-helper">
+						{error && (
+							<p
+								className="voice-name-error"
+								id={`${inputId}-error`}
+								role="alert"
+							>
+								{error}
+							</p>
+						)}
+						{suggestions.length > 0 && (
+							<ul
+								className="voice-name-suggestions"
+								aria-label="Profil suara yang cocok"
+							>
+								{suggestions.map(
+									(other) =>
+										other.kind === "named" && (
+											<li key={other.id}>
+												<button
+													type="button"
+													className="voice-name-choice"
+													onClick={() => {
+														setName(other.displayName);
+														setConfirmId(other.id);
+														setError("");
+													}}
+												>
+													{voiceLabel(other)}
+												</button>
+											</li>
+										),
+								)}
+							</ul>
+						)}
+						{target && (
+							<p className="voice-merge-confirmation" role="status">
+								Gabungkan ke {voiceLabel(target)}? Sample profil tersebut akan
+								dipertahankan.
+							</p>
+						)}
+					</div>
 					<div>
 						<button type="button" onClick={() => dismiss()}>
 							Cancel

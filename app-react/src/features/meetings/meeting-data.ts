@@ -1,11 +1,48 @@
 import type { VoiceProfile } from "../voice/voice-data";
 import type { CaptureMode } from "./capture-mode";
 
-export type MeetingStatus = "needs_speaker" | "summarized";
+export type MeetingStatus = "needs_speaker" | "summarized" | "processing";
+
+export interface NotesBullet {
+	id: string;
+	lead?: string;
+	text: string;
+	timestampSec?: number;
+	children?: NotesBullet[];
+}
+
+export interface NotesTopic {
+	id: string;
+	title: string;
+	bullets: NotesBullet[];
+}
+
+export interface NotesSection {
+	id: string;
+	title: string;
+	topics: NotesTopic[];
+}
+
+export interface MeetingNotes {
+	meetingId: string;
+	summary: string;
+	sections: NotesSection[];
+}
+
+export interface TranscriptSegment {
+	id: string;
+	speaker: string;
+	timestampSec: number;
+	text: string;
+}
+
 export type MeetingRecord = {
 	id: string;
 	title: string;
 	summary?: string;
+	notes?: MeetingNotes;
+	transcript?: readonly TranscriptSegment[];
+	processing?: boolean;
 	createdAt: string;
 	durationSec: number;
 } & (
@@ -44,6 +81,118 @@ export const MOCK_MEETINGS: readonly MeetingRecord[] = [
 		durationSec: 2058,
 		captureMode: "online",
 		platform: "google_meet",
+		notes: {
+			meetingId: "weekly-product-sync",
+			summary:
+				"The team aligned on guest speaker labeling flows and upcoming onboarding milestones. Key decisions covered linking unidentified voice clips to existing profiles, keeping transcript attributions consistent across meetings, and prioritizing mobile sheet ergonomics before the next release.",
+			sections: [
+				{
+					id: "overview",
+					title: "Overview",
+					topics: [
+						{
+							id: "guest-labeling-flow",
+							title: "Guest Speaker Labeling & Voice Library",
+							bullets: [
+								{
+									id: "guest-1",
+									lead: "Guest Labeling Scope:",
+									text: "Unrecognized speakers appear as numbered guests until named in the voice library, updating linked meetings automatically.",
+									timestampSec: 30,
+									children: [
+										{
+											id: "guest-1a",
+											text: "Renaming a guest propagates to past and upcoming meeting summaries without duplicating voice samples.",
+											timestampSec: 75,
+										},
+										{
+											id: "guest-1b",
+											text: "Duplicate names prompt a merge confirmation so existing speaker samples stay intact.",
+											timestampSec: 142,
+										},
+									],
+								},
+								{
+									id: "guest-2",
+									lead: "Status Visibility:",
+									text: "Meetings with unnamed speakers display a Needs speaker ID badge that routes directly to unregistered voice profiles.",
+									timestampSec: 290,
+								},
+							],
+						},
+					],
+				},
+				{
+					id: "onboarding-milestones",
+					title: "Onboarding Milestones",
+					topics: [
+						{
+							id: "first-run-experience",
+							title: "First-Run Flow & Mobile Ergonomics",
+							bullets: [
+								{
+									id: "onb-1",
+									lead: "Welcome & Setup:",
+									text: "New workspace members can preview sample meetings and connect calendar integrations in two steps.",
+									timestampSec: 540,
+									children: [
+										{
+											id: "onb-1a",
+											text: "Skipping setup preserves access to the workspace while keeping integration prompts available later.",
+											timestampSec: 615,
+										},
+									],
+								},
+								{
+									id: "onb-2",
+									lead: "Release Readiness:",
+									text: "Mobile bottom sheets and dialog spacing will be finalized on the 8pt grid ahead of QA sign-off.",
+									timestampSec: 1180,
+								},
+							],
+						},
+					],
+				},
+			],
+		},
+		transcript: [
+			{
+				id: "seg-1",
+				speaker: "Aulia Rahman",
+				timestampSec: 30,
+				text: "Let's review how unrecognized speakers are labeled across linked meetings.",
+			},
+			{
+				id: "seg-2",
+				speaker: "Daproot (You)",
+				timestampSec: 75,
+				text: "Once a guest is named in Voice Recognition, every linked meeting should reflect that name immediately.",
+			},
+			{
+				id: "seg-3",
+				speaker: "Guest #3241",
+				timestampSec: 142,
+				text: "If someone types an existing speaker name, we should ask before merging profiles.",
+			},
+			{
+				id: "seg-4",
+				speaker: "Aulia Rahman",
+				timestampSec: 290,
+				text: "Agreed. And the Needs speaker ID badge can link straight to the unregistered list.",
+			},
+			{
+				id: "seg-5",
+				speaker: "Daproot (You)",
+				timestampSec: 540,
+				text: "For onboarding milestones, let's keep the two-step flow lightweight and skippable.",
+			},
+			{
+				id: "seg-6",
+				speaker: "Aulia Rahman",
+				timestampSec: 1180,
+				text: "Let's finish mobile sheet spacing and run responsive checks before QA sign-off.",
+			},
+		],
 	},
 	{
 		id: "q4-design-review",
@@ -53,6 +202,37 @@ export const MOCK_MEETINGS: readonly MeetingRecord[] = [
 		durationSec: 2885,
 		captureMode: "online",
 		platform: "zoom",
+		notes: {
+			meetingId: "q4-design-review",
+			summary:
+				"Reviewed list spacing, pill controls, and audio playback across desktop and mobile breakpoints. Agreed to standardize 44px touch targets and unify dialog spacing tokens.",
+			sections: [
+				{
+					id: "design-overview",
+					title: "Overview",
+					topics: [
+						{
+							id: "spacing-tokens",
+							title: "List Spacing & Pill Controls",
+							bullets: [
+								{
+									id: "dr-1",
+									lead: "Touch Targets:",
+									text: "All interactive pills and waveform controls on mobile maintain a minimum 44px tap area.",
+									timestampSec: 120,
+								},
+								{
+									id: "dr-2",
+									lead: "Playback Controls:",
+									text: "Audio scrubbing remains responsive without shifting adjacent row metadata.",
+									timestampSec: 480,
+								},
+							],
+						},
+					],
+				},
+			],
+		},
 	},
 	{
 		id: "client-onboarding-call",
@@ -63,6 +243,31 @@ export const MOCK_MEETINGS: readonly MeetingRecord[] = [
 		durationSec: 1600,
 		captureMode: "online",
 		platform: "google_meet",
+		notes: {
+			meetingId: "client-onboarding-call",
+			summary:
+				"Walked through workspace permissions, Google Calendar sync, and automated meeting invitations for upcoming client calls.",
+			sections: [
+				{
+					id: "client-overview",
+					title: "Overview",
+					topics: [
+						{
+							id: "permissions-sync",
+							title: "Permissions & Calendar Sync",
+							bullets: [
+								{
+									id: "co-1",
+									lead: "Calendar Integration:",
+									text: "Enabled automatic link detection for Google Meet invitations.",
+									timestampSec: 95,
+								},
+							],
+						},
+					],
+				},
+			],
+		},
 	},
 ];
 
@@ -103,7 +308,18 @@ export function getMeetingPlatform(meeting: MeetingRecord) {
 }
 
 export function getMeetingStatus(meeting: Meeting): MeetingStatus {
+	if (meeting.processing) return "processing";
 	return meeting.hasUnidentified ? "needs_speaker" : "summarized";
+}
+
+export function formatTimestamp(seconds: number) {
+	const total = Math.max(0, Math.floor(seconds));
+	const hrs = Math.floor(total / 3600);
+	const mins = Math.floor((total % 3600) / 60);
+	const secs = total % 60;
+	return [hrs, mins, secs]
+		.map((unit) => String(unit).padStart(2, "0"))
+		.join(":");
 }
 
 export function getInitials(name: string) {

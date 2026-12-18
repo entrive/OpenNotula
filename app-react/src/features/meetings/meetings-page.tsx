@@ -78,7 +78,7 @@ function MeetingRow({
 	const statusLabel = needsSpeaker ? "Needs speaker ID" : "Summarized";
 	const capture = captureModeConfig[getMeetingCaptureMode(meeting)];
 	const Icon = capture.solidIcon;
-	const href = { pathname: "/notes", params: { meeting: meeting.id } } as const;
+	const href = `/notes/${meeting.id}` as const;
 
 	return (
 		<li className="meeting-list-item">

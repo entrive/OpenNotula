@@ -669,6 +669,24 @@ export function AppShell() {
 			: (saved.conversations[0]?.id ?? "");
 	});
 	const [drafts, setDrafts] = useState<Record<string, string>>(saved.drafts);
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const params = new URLSearchParams(window.location.search);
+		const askMeeting = params.get("askMeeting");
+		if (!askMeeting) return;
+		const draftKey = activeId || "new";
+		setDrafts((current) => ({
+			...current,
+			[draftKey]: `Tentang meeting "${askMeeting}": `,
+		}));
+		params.delete("askMeeting");
+		const nextQuery = params.toString();
+		window.history.replaceState(
+			null,
+			"",
+			`${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`,
+		);
+	}, [activeId]);
 	const [files, setFiles] = useState<ChatAttachment[]>([]);
 	const [query, setQuery] = useState("");
 	const [showArchived, setShowArchived] = useState(false);

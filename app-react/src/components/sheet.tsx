@@ -73,6 +73,36 @@ export function Sheet({
 		};
 	}, [dialog, focused, scrollList]);
 
+	useEffect(() => {
+		const element = dialog.current;
+		const viewport = window.visualViewport;
+		if (!focused || !element || !viewport) return;
+
+		const syncViewport = () => {
+			if (window.matchMedia("(min-width: 40rem)").matches) {
+				element.style.removeProperty("--sheet-kb-offset");
+				element.style.removeProperty("--sheet-vv-height");
+				return;
+			}
+			const keyboardOffset = Math.max(
+				0,
+				window.innerHeight - viewport.height - viewport.offsetTop,
+			);
+			element.style.setProperty("--sheet-kb-offset", `${keyboardOffset}px`);
+			element.style.setProperty("--sheet-vv-height", `${viewport.height}px`);
+		};
+
+		syncViewport();
+		viewport.addEventListener("resize", syncViewport);
+		viewport.addEventListener("scroll", syncViewport);
+		return () => {
+			viewport.removeEventListener("resize", syncViewport);
+			viewport.removeEventListener("scroll", syncViewport);
+			element.style.removeProperty("--sheet-kb-offset");
+			element.style.removeProperty("--sheet-vv-height");
+		};
+	}, [dialog, focused]);
+
 	function dismiss(afterDismiss?: () => void) {
 		const element = dialog.current;
 		if (!element || dismissing.current) return;
