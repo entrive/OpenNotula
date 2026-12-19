@@ -9,6 +9,7 @@ import {
 	useEffect,
 	useRef,
 } from "react";
+import { lockScroll } from "./scroll-lock";
 
 const easing = "cubic-bezier(0.2, 0.75, 0.25, 1)";
 
@@ -59,8 +60,7 @@ export function Sheet({
 		element.style.removeProperty("--sheet-drag");
 		element.style.removeProperty("--sheet-list-transform");
 		element.style.removeProperty("--sheet-backdrop-opacity");
-		const previousOverflow = document.body.style.overflow;
-		if (scrollList) document.body.style.overflow = "hidden";
+		const unlock = scrollList ? lockScroll() : undefined;
 		element.showModal();
 		// Let native focus settle before moving the handle outside the viewport.
 		if (scrollList) element.setAttribute("data-sheet-ready", "");
@@ -68,7 +68,7 @@ export function Sheet({
 			element.close();
 			if (scrollList) {
 				element.removeAttribute("data-sheet-ready");
-				document.body.style.overflow = previousOverflow;
+				unlock?.();
 			}
 		};
 	}, [dialog, focused, scrollList]);

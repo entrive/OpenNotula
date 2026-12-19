@@ -5,6 +5,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useId, useRef, useState } from "react";
 import { AppButton, AppLink } from "../../components/product";
+import { StickyBottomBar } from "../../components/sticky-bottom-bar";
 import { WorkspaceListCard } from "../../components/workspace-list-card";
 import {
 	WorkspaceDeleteDialog,
@@ -191,9 +192,9 @@ export function MeetingsPage({
 			title={MEETINGS_TITLE}
 			action={<NewMeetingButton label="New Meeting" onClick={onNewMeeting} />}
 			footer={
-				<div className="meetings-footer">
+				<StickyBottomBar className="meetings-footer">
 					<NewMeetingButton label="New Meeting" onClick={onNewMeeting} />
-				</div>
+				</StickyBottomBar>
 			}
 			search={{
 				value: query,

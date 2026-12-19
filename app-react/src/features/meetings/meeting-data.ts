@@ -1,4 +1,5 @@
 import type { VoiceProfile } from "../voice/voice-data";
+import { deleteAskAgentThread } from "./ask-agent-store";
 import type { CaptureMode } from "./capture-mode";
 
 export type MeetingStatus = "needs_speaker" | "summarized" | "processing";
@@ -31,8 +32,8 @@ export interface MeetingNotes {
 
 export interface TranscriptSegment {
 	id: string;
-	speaker: string;
-	timestampSec: number;
+	speakerKey: string;
+	startSec: number;
 	text: string;
 }
 
@@ -42,6 +43,8 @@ export type MeetingRecord = {
 	summary?: string;
 	notes?: MeetingNotes;
 	transcript?: readonly TranscriptSegment[];
+	speakerMap?: Readonly<Record<string, string>>;
+	audioUrl?: string;
 	processing?: boolean;
 	createdAt: string;
 	durationSec: number;
@@ -81,6 +84,12 @@ export const MOCK_MEETINGS: readonly MeetingRecord[] = [
 		durationSec: 2058,
 		captureMode: "online",
 		platform: "google_meet",
+		audioUrl: "/voice-samples/aulia.wav",
+		speakerMap: {
+			spk_1: "aulia",
+			spk_2: "self",
+			spk_3: "guest-3241",
+		},
 		notes: {
 			meetingId: "weekly-product-sync",
 			summary:
@@ -158,38 +167,38 @@ export const MOCK_MEETINGS: readonly MeetingRecord[] = [
 		transcript: [
 			{
 				id: "seg-1",
-				speaker: "Aulia Rahman",
-				timestampSec: 30,
+				speakerKey: "spk_1",
+				startSec: 30,
 				text: "Let's review how unrecognized speakers are labeled across linked meetings.",
 			},
 			{
 				id: "seg-2",
-				speaker: "Daproot (You)",
-				timestampSec: 75,
+				speakerKey: "spk_2",
+				startSec: 75,
 				text: "Once a guest is named in Voice Recognition, every linked meeting should reflect that name immediately.",
 			},
 			{
 				id: "seg-3",
-				speaker: "Guest #3241",
-				timestampSec: 142,
+				speakerKey: "spk_3",
+				startSec: 142,
 				text: "If someone types an existing speaker name, we should ask before merging profiles.",
 			},
 			{
 				id: "seg-4",
-				speaker: "Aulia Rahman",
-				timestampSec: 290,
+				speakerKey: "spk_1",
+				startSec: 290,
 				text: "Agreed. And the Needs speaker ID badge can link straight to the unregistered list.",
 			},
 			{
 				id: "seg-5",
-				speaker: "Daproot (You)",
-				timestampSec: 540,
+				speakerKey: "spk_2",
+				startSec: 540,
 				text: "For onboarding milestones, let's keep the two-step flow lightweight and skippable.",
 			},
 			{
 				id: "seg-6",
-				speaker: "Aulia Rahman",
-				timestampSec: 1180,
+				speakerKey: "spk_1",
+				startSec: 1180,
 				text: "Let's finish mobile sheet spacing and run responsive checks before QA sign-off.",
 			},
 		],
@@ -243,6 +252,12 @@ export const MOCK_MEETINGS: readonly MeetingRecord[] = [
 		durationSec: 1600,
 		captureMode: "online",
 		platform: "google_meet",
+		audioUrl: "/voice-samples/aulia.wav",
+		speakerMap: {
+			spk_1: "aulia",
+			spk_2: "self",
+			spk_3: "guest-3241",
+		},
 		notes: {
 			meetingId: "client-onboarding-call",
 			summary:
@@ -320,6 +335,87 @@ export function formatTimestamp(seconds: number) {
 	return [hrs, mins, secs]
 		.map((unit) => String(unit).padStart(2, "0"))
 		.join(":");
+}
+
+export function formatTranscriptTime(seconds: number, totalDurationSec = 0) {
+	const total = Math.max(0, Math.floor(seconds));
+	const hrs = Math.floor(total / 3600);
+	const mins = Math.floor((total % 3600) / 60);
+	const secs = total % 60;
+	if (totalDurationSec >= 3600 || hrs > 0) {
+		return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+	}
+	return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export const AVATAR_PALETTE_KEYS = [
+	"tone-0",
+	"tone-1",
+	"tone-2",
+	"tone-3",
+	"tone-4",
+	"tone-5",
+] as const;
+
+export type SpeakerColorKey =
+	| (typeof AVATAR_PALETTE_KEYS)[number]
+	| "guest"
+	| "neutral";
+
+export function speakerColorKey(profileId: string): SpeakerColorKey {
+	let hash = 0;
+	for (const char of profileId) {
+		hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+	}
+	return AVATAR_PALETTE_KEYS[hash % AVATAR_PALETTE_KEYS.length];
+}
+
+export type ResolvedSpeaker = {
+	label: string;
+	initials: string;
+	colorKey: SpeakerColorKey;
+	kind: "named" | "guest" | "unknown";
+};
+
+export function resolveSpeaker(
+	meeting: Pick<MeetingRecord, "speakerMap">,
+	profiles: readonly VoiceProfile[],
+	speakerKey: string,
+	fallbackOrder = 1,
+): ResolvedSpeaker {
+	const mappedId = meeting.speakerMap?.[speakerKey];
+	const profile = mappedId
+		? profiles.find(
+				(item) => item.id === mappedId || item.mergedFrom?.includes(mappedId),
+			)
+		: undefined;
+
+	if (profile?.kind === "named") {
+		return {
+			label: profile.isSelf
+				? `${profile.displayName} (You)`
+				: profile.displayName,
+			initials: getInitials(profile.displayName),
+			colorKey: speakerColorKey(profile.id),
+			kind: "named",
+		};
+	}
+
+	if (profile?.kind === "guest") {
+		return {
+			label: `Guest #${profile.guestNumber}`,
+			initials: "G",
+			colorKey: "guest",
+			kind: "guest",
+		};
+	}
+
+	return {
+		label: `Speaker ${fallbackOrder}`,
+		initials: "S",
+		colorKey: "neutral",
+		kind: "unknown",
+	};
 }
 
 export function getInitials(name: string) {
@@ -454,5 +550,6 @@ export function deletePreviewMeeting(
 	} catch {
 		// Keep deletions in the current preview while browser storage is unavailable.
 	}
+	deleteAskAgentThread(id);
 	return next;
 }

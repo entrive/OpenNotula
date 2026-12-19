@@ -42,6 +42,7 @@ import {
 	useState,
 } from "react";
 import { AgentArt } from "../../components/agent-art";
+import { lockScroll } from "../../components/scroll-lock";
 import { type DismissSheet, Sheet } from "../../components/sheet";
 import { WorkspaceMenu } from "../../components/workspace-menu";
 import { integrationsCopy } from "../integrations/integration-copy";
@@ -930,8 +931,7 @@ export function AppShell() {
 			previousFocus.current = null;
 			return;
 		}
-		const previousOverflow = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
+		const unlock = lockScroll();
 		const focusable = previewDialog.current?.querySelectorAll<HTMLElement>(
 			"button, a[href], iframe, [tabindex]:not([tabindex='-1'])",
 		);
@@ -955,7 +955,7 @@ export function AppShell() {
 		window.addEventListener("keydown", containFocus);
 		return () => {
 			window.removeEventListener("keydown", containFocus);
-			document.body.style.overflow = previousOverflow;
+			unlock();
 		};
 	}, [previewAttachment]);
 

@@ -4,16 +4,20 @@ import Play from "lucide-react-native/icons/play";
 import { useEffect, useRef, useState } from "react";
 import { type VoiceProfile, voiceLabel, voiceWaveform } from "./voice-data";
 
+let activeGlobalAudio: HTMLAudioElement | null = null;
+
 function unload(audio: HTMLAudioElement) {
 	audio.pause();
 	audio.removeAttribute("src");
 	audio.load();
+	if (activeGlobalAudio === audio) activeGlobalAudio = null;
 }
 
 export function useVoicePlayback() {
 	const current = useRef<{ id: string; audio: HTMLAudioElement } | null>(null);
 	const [activeId, setActiveId] = useState<string | null>(null);
 	const [position, setPosition] = useState(0);
+	const [duration, setDuration] = useState<number | null>(null);
 	const [playing, setPlaying] = useState(false);
 	const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(
 		() => new Set(),
@@ -38,19 +42,37 @@ export function useVoicePlayback() {
 		if (item) unload(item.audio);
 		setActiveId(null);
 		setPosition(0);
+		setDuration(null);
 		setPlaying(false);
 	}
 
-	function load(profile: VoiceProfile) {
-		if (current.current?.id === profile.id) return current.current.audio;
+	function loadSource(id: string, url: string) {
+		if (current.current?.id === id) return current.current.audio;
 		stop();
-		const audio = new Audio(profile.sampleAudioUrl);
-		current.current = { id: profile.id, audio };
-		setActiveId(profile.id);
+		if (activeGlobalAudio) {
+			activeGlobalAudio.pause();
+		}
+		const audio = new Audio(url);
+		activeGlobalAudio = audio;
+		current.current = { id, audio };
+		setActiveId(id);
+		audio.onloadedmetadata = () => {
+			if (
+				current.current?.audio === audio &&
+				Number.isFinite(audio.duration) &&
+				audio.duration > 0
+			) {
+				setDuration(audio.duration);
+			}
+		};
 		audio.ontimeupdate = () => {
 			if (current.current?.audio === audio) setPosition(audio.currentTime);
 		};
 		audio.onplay = () => {
+			if (activeGlobalAudio && activeGlobalAudio !== audio) {
+				activeGlobalAudio.pause();
+			}
+			activeGlobalAudio = audio;
 			if (current.current?.audio === audio) setPlaying(true);
 		};
 		audio.onpause = () => {
@@ -62,7 +84,7 @@ export function useVoicePlayback() {
 			setPosition(0);
 			setPlaying(false);
 		};
-		audio.onerror = () => fail(profile.id, audio);
+		audio.onerror = () => fail(id, audio);
 		return audio;
 	}
 
@@ -72,25 +94,51 @@ export function useVoicePlayback() {
 		stop();
 	}
 
-	function toggle(profile: VoiceProfile) {
-		const audio = load(profile);
+	function toggleSource(id: string, url: string) {
+		if (!url) return;
+		const audio = loadSource(id, url);
 		if (!audio.paused) {
 			audio.pause();
 			return;
 		}
 		void audio.play().catch((error: unknown) => {
 			if (error instanceof DOMException && error.name === "AbortError") return;
-			fail(profile.id, audio);
+			fail(id, audio);
 		});
 	}
 
-	function seek(profile: VoiceProfile, seconds: number) {
-		const audio = load(profile);
+	function toggle(profile: VoiceProfile) {
+		toggleSource(profile.id, profile.sampleAudioUrl);
+	}
+
+	function seekSource(id: string, url: string, seconds: number) {
+		if (!url) return;
+		const audio = loadSource(id, url);
 		audio.currentTime = seconds;
 		setPosition(seconds);
 	}
 
-	return { activeId, position, playing, failedIds, toggle, seek, stop };
+	function seek(profile: VoiceProfile, seconds: number) {
+		seekSource(profile.id, profile.sampleAudioUrl, seconds);
+	}
+
+	function pause() {
+		current.current?.audio.pause();
+	}
+
+	return {
+		activeId,
+		position,
+		duration,
+		playing,
+		failedIds,
+		toggle,
+		toggleSource,
+		seek,
+		seekSource,
+		pause,
+		stop,
+	};
 }
 
 export type VoicePlayback = ReturnType<typeof useVoicePlayback>;

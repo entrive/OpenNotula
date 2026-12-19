@@ -23,6 +23,7 @@ export type ChatMessage = {
 export type ChatConversation = {
 	id: string;
 	title: string;
+	sourceMeetingId?: string;
 	updatedAt: number;
 	isStarred: boolean;
 	titleIsCustom?: boolean;

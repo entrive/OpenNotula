@@ -10,6 +10,7 @@ type VoiceSample = {
 	lastSeenAt: string;
 	// Retain past meeting attribution after removing a sample from the voice library.
 	removed?: true;
+	mergedFrom?: readonly string[];
 };
 
 export type VoiceProfile = VoiceSample &
@@ -145,6 +146,11 @@ export function nameVoice(
 			...duplicate,
 			meetingIds: [
 				...new Set([...duplicate.meetingIds, ...profile.meetingIds]),
+			],
+			mergedFrom: [
+				...(duplicate.mergedFrom ?? []),
+				...(profile.mergedFrom ?? []),
+				id,
 			],
 			lastSeenAt:
 				Date.parse(profile.lastSeenAt) > Date.parse(duplicate.lastSeenAt)
